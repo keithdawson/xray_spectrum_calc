@@ -198,7 +198,7 @@ def run_fluorescence_optimization(energies, raw_photons, mat1=None, thick1=None,
     ``(mat1, thick1)`` or ``upstream_filters=[{'material': ..., 'thickness': ...}, ...]``).
     When ``include_scatter=False`` (default), scatter is excluded
     and ``Score`` uses ``F_elim * P_kept**2``. When ``include_scatter=True``,
-    Compton scatter from all layers is included and ``Score`` uses
+    Compton and Rayleigh scatter from all layers is included and ``Score`` uses
     ``Secondary_elim * P_kept**2`` (preventing thick low-Z filters that replace
     K-fluorescence with heavier Compton scatter fog from ranking artificially
     high). Optional ``downstream_transmission`` weights the spectra after the
@@ -229,30 +229,29 @@ def run_fluorescence_optimization(energies, raw_photons, mat1=None, thick1=None,
     geom_params = {'beam_angle_deg': 30.0} if geom_params is None else dict(geom_params)
     calc_scatter = bool(include_scatter)
     
+    def add_layer(primary, fluorescence, scatter, material, thickness):
+        """Advance all beam components through one layer, as run_stack does.
+
+        Secondaries from earlier layers also excite this layer. Transport is
+        linear in the incident spectrum, so one call covers every component.
+        """
+        _, new_fluorescence, new_scatter, transmission = aff.process_single_layer(
+            energies, primary + fluorescence + scatter, material, thickness,
+            att_df, edpl_folder, geom_params,
+            calc_fluorescence=True, calc_scatter=calc_scatter
+        )
+        return (primary * transmission,
+                fluorescence * transmission + new_fluorescence,
+                scatter * transmission + new_scatter)
+
     # 1. Propagate through Upstream Filter Stack (Layer 1 .. N)
-    first_layer = upstream_layers[0]
-    _, phi_fluor1, phi_scatter1, trans_factor1 = aff.process_single_layer(
-        energies, raw_photons, first_layer['material'], first_layer['thickness'],
-        att_df, edpl_folder, geom_params,
-        calc_fluorescence=True, calc_scatter=calc_scatter
-    )
-    phi_trans1 = raw_photons * trans_factor1
-    for layer_k in upstream_layers[1:]:
-        _, phi_fluor_from_main, phi_scatter_from_main, trans_factor_k = aff.process_single_layer(
-            energies, phi_trans1, layer_k['material'], layer_k['thickness'],
-            att_df, edpl_folder, geom_params,
-            calc_fluorescence=True, calc_scatter=calc_scatter
-        )
-        phi_fluor_out, _, phi_scatter_from_fluor, _ = aff.process_single_layer(
-            energies, phi_fluor1, layer_k['material'], layer_k['thickness'],
-            att_df, edpl_folder, geom_params,
-            calc_fluorescence=True, calc_scatter=calc_scatter
-        )
-        phi_trans1 = phi_trans1 * trans_factor_k
-        phi_fluor1 = (phi_fluor_out - phi_scatter_from_fluor) + phi_fluor_from_main
-        if calc_scatter:
-            phi_scatter1 = phi_scatter1 * trans_factor_k + phi_scatter_from_main + phi_scatter_from_fluor
-    
+    phi_trans1 = raw_photons
+    phi_fluor1 = np.zeros_like(raw_photons)
+    phi_scatter1 = np.zeros_like(raw_photons)
+    for layer in upstream_layers:
+        phi_trans1, phi_fluor1, phi_scatter1 = add_layer(
+            phi_trans1, phi_fluor1, phi_scatter1, layer['material'], layer['thickness'])
+
     # Base Power, Fluorescence Power, and Scatter Power exiting the upstream stack
     P0 = integrate_spectrum(energies, phi_trans1 * energies * downstream)
     F0 = integrate_spectrum(energies, phi_fluor1 * energies * downstream)
@@ -270,29 +269,11 @@ def run_fluorescence_optimization(energies, raw_photons, mat1=None, thick1=None,
     
     for mat2 in candidate_materials:
         for t2 in thicknesses:
-            _, phi_fluor_from_main2, phi_scatter_from_main2, trans_factor2 = aff.process_single_layer(
-                energies, phi_trans1, mat2, t2, att_df, edpl_folder, geom_params,
-                calc_fluorescence=True, calc_scatter=calc_scatter
-            )
-            phi_trans2 = phi_trans1 * trans_factor2
-            
-            # Upstream fluorescence can excite lower-Z fluorescence in layer 2.
-            phi_fluor1_out, _, phi_scatter_from_fluor1, _ = aff.process_single_layer(
-                energies, phi_fluor1, mat2, t2, att_df, edpl_folder, geom_params,
-                calc_fluorescence=True, calc_scatter=calc_scatter
-            )
-            phi_fluor1_attenuated_total = phi_fluor1_out - phi_scatter_from_fluor1
-            
+            phi_trans2, phi_fluor2, phi_scatter2 = add_layer(
+                phi_trans1, phi_fluor1, phi_scatter1, mat2, t2)
             P = integrate_spectrum(energies, phi_trans2 * energies * downstream)
-            total_F_spectrum = phi_fluor1_attenuated_total + phi_fluor_from_main2
-            F = integrate_spectrum(energies, total_F_spectrum * energies * downstream)
-            if calc_scatter:
-                total_S_spectrum = (
-                    phi_scatter1 * trans_factor2 + phi_scatter_from_main2 + phi_scatter_from_fluor1
-                )
-                S = integrate_spectrum(energies, total_S_spectrum * energies * downstream)
-            else:
-                S = 0.0
+            F = integrate_spectrum(energies, phi_fluor2 * energies * downstream)
+            S = integrate_spectrum(energies, phi_scatter2 * energies * downstream) if calc_scatter else 0.0
             Sec = F + S
             
             p_kept = P / P0 if P0 > 0 else 0.0

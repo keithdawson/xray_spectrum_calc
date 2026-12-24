@@ -44,6 +44,7 @@ streamlit run app.py
 - **Results**: power/flux at the DUT with run-over-run deltas, fluorescence and scatter (Compton + Rayleigh) power shown separately (increases flagged red — more fog is bad), log-scale and display-rebinning chart controls, CSV downloads for all three components.
 - **Material selection** (⚙️ Materials): choose which foil elements the dropdowns and optimizers use, from a curated list of 36 practically-purchasable materials; persisted in `.material_settings.json`.
 - **Optimizers**: Cascading Fluorescence (multi-layer graded-Z secondary filter optimization to absorb upstream fluorescence and optional scatter fog), CNR Filter (penetration vs contrast under shadowing, with optional pre-filtration stack mode and secondary-fog noise penalty), High-Energy Fluence (preserve the entire band above a configurable threshold, default 57 keV). Work with any input spectrum and include one-click "Apply" buttons to push results into the filter stack.
+- **Exposure planner**: scales a flat-field exposure you have already recorded to a new filter stack, distance or tube current, and reports the frame time needed for a target detector level (primary beam only).
 - **Contrast analysis**: energy deposited in the scintillator through Target A vs Target B, compound-Poisson CNR per √exposure, and the |A-B| difference trace showing where the contrast comes from.
 
 Offline installers for machines without internet can be built with `package_windows.ps1` / `package_linux.ps1` (bundles Python + wheels into `deploy_windows/` / `deploy_linux/`).

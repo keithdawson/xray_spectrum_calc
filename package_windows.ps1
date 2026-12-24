@@ -28,6 +28,7 @@ Copy-Item "ct_materials.py" -Destination $DeployDir -Force
 Copy-Item "ct_optimizer.py" -Destination $DeployDir -Force
 Copy-Item "ct_physics.py" -Destination $DeployDir -Force
 Copy-Item "emission_optimizer.py" -Destination $DeployDir -Force
+Copy-Item "exposure_planner.py" -Destination $DeployDir -Force
 Copy-Item "test_fluorescence_physics.py" -Destination $DeployDir -Force
 Copy-Item "*.csv" -Destination $DeployDir -Force
 Copy-Item "pyne_edpl" -Destination $DeployDir -Recurse -Force

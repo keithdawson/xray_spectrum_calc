@@ -14,6 +14,11 @@ class TestSourceNormalization(unittest.TestCase):
         np.testing.assert_allclose(far, near / 4, rtol=1e-12)
         np.testing.assert_allclose(doubled, near * 2, rtol=1e-12)
 
+    def test_unsupported_anode_voltage_is_reported(self):
+        for targ, kvp in (('Mo', 220), ('Rh', 51), ('W', 301), ('Cu', 100)):
+            with self.assertRaises(ValueError):
+                generate_spekpy_spectrum(kvp, 12, targ, .5, 1, 1000, 'None')
+
     def test_csv_normalization_preserved(self):
         self.assertEqual(spectrum_normalization(pd.DataFrame({'Relative_Intensity': [1]})), 'relative/keV')
         self.assertEqual(spectrum_normalization(pd.DataFrame({'Photons_per_s': [1]})), 'photons/s/keV')

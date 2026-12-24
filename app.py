@@ -4,6 +4,7 @@ import numpy as np
 import plotly.graph_objects as go
 import os
 import tempfile
+import hashlib
 import io
 import json
 from apply_filter_and_fluorescence import (
@@ -11,9 +12,10 @@ from apply_filter_and_fluorescence import (
     PRACTICAL_FILTER_MATERIALS,
     SYM_TO_Z,
     acceptance_cone_from_geometry,
+    normalize_material,
 )
 from bundled_data import DEFAULT_SPECTRA
-from source_spectrum import generate_spekpy_spectrum, spectrum_normalization
+from source_spectrum import ANODE_KVP_RANGE, generate_spekpy_spectrum, spectrum_normalization
 from ct_physics import attenuation_exponent
 from spectrum_utils import energy_bin_widths
 
@@ -32,9 +34,11 @@ def load_filters():
             with open(CONFIG_FILE, 'r') as f:
                 data = json.load(f)
                 if isinstance(data, list):
-                    for f_item in data:
-                        f_item['thickness'] = max(0.0, float(f_item.get('thickness', 0.0)))
-                    return data
+                    return [
+                        {'material': str(item['material']),
+                         'thickness': max(0.0, float(item.get('thickness', 0.0)))}
+                        for item in data if isinstance(item, dict) and item.get('material')
+                    ]
         except Exception:
             pass
     return []
@@ -205,8 +209,8 @@ with st.container():
             else:
                 beam_angle = st.slider('Secondary Acceptance Cone (deg)', 1.0, 180.0, 30.0, step=1.0,
                                        help='Full acceptance angle about each incident ray, or use 📐 Cone Geometry to compute from physical filter-to-detector distance and aperture size.')
-            tube_current_ma = st.number_input('Tube Current (mA)', min_value=0.001, value=1.0, step=0.1, format='%.3f',
-                                              help='Used for SpekPy spectra. Generated output is photons per cm² per second.')
+            tube_current_ma = st.number_input('Tube Current (mA)', min_value=0.001, value=1.0, step=0.01, format='%.3f',
+                                              help='Used for SpekPy spectra. Microfocus tubes run well below 1 mA (100 µA = 0.1 mA). Generated output is photons per cm² per second.')
         with bb_c2:
             tube_window = st.selectbox('Tube Window', options=['Beryllium (2mm)', 'Aluminum (1mm)', 'None'], index=1)
             distance_to_target = st.number_input('Distance to Target (mm)', value=1000.0, min_value=1.0, step=10.0, format='%.1f',
@@ -241,7 +245,8 @@ with col1:
     st.markdown(render_diagram(distance_to_target), unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html=True)
     
-    local_files = [f for f in os.listdir('.') if f.endswith('.csv') and 'attenuation' not in f.lower()]
+    local_files = [f for f in os.listdir('.') if f.endswith('.csv') and 'attenuation' not in f.lower()
+                   and not f.startswith('emission_opt_results_')]
     all_options = ['Generate with SpekPy', 'Upload new file...'] + list(DEFAULT_SPECTRA.keys()) + [f for f in local_files if f not in DEFAULT_SPECTRA]
     
     default_idx = 0
@@ -266,9 +271,12 @@ with col1:
     if input_option == 'Generate with SpekPy':
         st.markdown('**SpekPy Generation Settings**')
         sp_cols = st.columns(4)
-        spekpy_kvp = sp_cols[0].number_input('Tube Voltage (kVp)', min_value=20.0, max_value=300.0, value=220.0, step=1.0)
+        spekpy_targ = sp_cols[2].selectbox('Anode Material', options=list(ANODE_KVP_RANGE), index=0,
+                                           help='SpekPy models Mo and Rh anodes only up to 50 kVp.')
+        kvp_min, kvp_max = ANODE_KVP_RANGE[spekpy_targ]
+        spekpy_kvp = sp_cols[0].number_input('Tube Voltage (kVp)', min_value=kvp_min, max_value=kvp_max,
+                                             value=min(220.0, kvp_max), step=1.0)
         spekpy_th = sp_cols[1].number_input('Target Angle (deg)', min_value=5.0, max_value=30.0, value=22.0, step=1.0)
-        spekpy_targ = sp_cols[2].selectbox('Anode Material', options=['W', 'Mo', 'Rh'], index=0)
         spekpy_dk = sp_cols[3].selectbox('Energy Bin (keV)', options=[0.1, 0.2, 0.5], index=0, help="Spectrum energy resolution. Finer bins sharpen characteristic lines and fluorescence peaks at a small speed cost.")
     elif input_option == 'Upload new file...':
         uploaded_file = st.file_uploader('Upload Input Spectrum CSV', type=['csv'])
@@ -277,6 +285,13 @@ with col1:
         spectrum_path = input_option
     else:
         spectrum_path = input_option
+
+    # Identify uploads by content, so re-uploading an edited file of the same
+    # name marks earlier results as out of date.
+    uploaded_file_key = (
+        f'{uploaded_file.name}:{hashlib.sha256(uploaded_file.getvalue()).hexdigest()}'
+        if uploaded_file else None
+    )
 
     st.markdown('### Filter Stack')
     st.caption('*Note: Filters are applied sequentially. Filter 1 is physically closest to the X-ray source.*')
@@ -330,12 +345,14 @@ with col1:
         )
         
         if mat_selection == 'Custom':
-            material_val = cols[0].text_input(f'Custom Mat {i+1}', value=filter_item['material'], key=f'mat_custom_{i}')
+            material_val = normalize_material(
+                cols[0].text_input(f'Custom Mat {i+1}', value=filter_item['material'], key=f'mat_custom_{i}',
+                                   help='Element symbol or atomic number.'))
         else:
             material_val = mat_selection
             
         filter_item['material'] = material_val
-        filter_item['thickness'] = cols[1].number_input(f'Thick (mm) {i+1}', value=filter_item['thickness'], min_value=0.0, format='%.2f', step=0.1, key=f'thick_{i}')
+        filter_item['thickness'] = cols[1].number_input(f'Thick (mm) {i+1}', value=filter_item['thickness'], min_value=0.0, format='%.3f', step=0.05, key=f'thick_{i}')
         
         cols[2].markdown('<div style="margin-top: 28px;"></div>', unsafe_allow_html=True)
         cols[2].button('↑', on_click=move_up, args=(i,), key=f'up_{i}', disabled=(i==0), help="Move up")
@@ -402,7 +419,7 @@ with col2:
         'tube_window': tube_window,
         'tube_current_ma': tube_current_ma,
         'source_distance_mm': distance_to_target,
-        'uploaded_file_name': uploaded_file.name if uploaded_file else None,
+        'uploaded_file_name': uploaded_file_key,
         'beam_angle': beam_angle,
         'distance_to_target': distance_to_target,
         'save_fluoro': save_fluoro,
@@ -419,13 +436,17 @@ with col2:
         current_spectrum_path = None
         
         if input_option == 'Generate with SpekPy':
-            energy, fluence = generate_spekpy_spectrum(
-                spekpy_kvp, spekpy_th, spekpy_targ, spekpy_dk,
-                tube_current_ma, distance_to_target, tube_window)
-            df_spek = pd.DataFrame({'Energy_KeV': energy, 'Photons_per_s': fluence})
-            with tempfile.NamedTemporaryFile(delete=False, suffix='.csv', mode='w', encoding='utf-8') as tmp_in:
-                df_spek.to_csv(tmp_in.name, index=False)
-                current_spectrum_path = tmp_in.name
+            try:
+                energy, fluence = generate_spekpy_spectrum(
+                    spekpy_kvp, spekpy_th, spekpy_targ, spekpy_dk,
+                    tube_current_ma, distance_to_target, tube_window)
+                df_spek = pd.DataFrame({'Energy_KeV': energy, 'Photons_per_s': fluence})
+                with tempfile.NamedTemporaryFile(delete=False, suffix='.csv', mode='w', encoding='utf-8') as tmp_in:
+                    df_spek.to_csv(tmp_in.name, index=False)
+                    current_spectrum_path = tmp_in.name
+            except Exception as e:
+                st.error(f'Spectrum generation failed: {e}')
+                st.stop()
         elif embedded_content:
             with tempfile.NamedTemporaryFile(delete=False, suffix='.csv', mode='w', encoding='utf-8') as tmp_in:
                 tmp_in.write(embedded_content)
@@ -633,8 +654,9 @@ with col2:
             cols_s[3].metric('Scatter %', f"{s_pct:.3f}%")
 
         fig = go.Figure()
-        input_x = input_df.iloc[:, 0].values
-        input_y = input_df.iloc[:, 1].values
+        # Select columns by name: uploads may order or add columns freely.
+        input_x = input_df['Energy_KeV' if 'Energy_KeV' in input_df else 'Energy_keV'].values
+        input_y = input_df['Photons_per_s' if 'Photons_per_s' in input_df else 'Relative_Intensity'].values
 
         in_x, in_y = display_xy(input_x, input_y)
         out_x, out_y = display_xy(res_df['Energy_KeV'].values, res_df['Photons_per_s'].values)
@@ -706,20 +728,20 @@ with col2:
 
         # --- Fluorescence Optimizer ---
         with st.expander("✨ Cascading Fluorescence Optimizer", expanded=False):
-            st.caption("Automatically find the best downstream cascading filter to eliminate fluorescence (and optionally Compton scatter) fog generated by your upstream filter stack.")
+            st.caption("Automatically find the best downstream cascading filter to eliminate fluorescence (and optionally scatter) fog generated by your upstream filter stack.")
             
             has_filter = len(st.session_state.filters) > 0
             fluor_cols1 = st.columns([1.6, 1.1, 1.0])
             fluor_include_scatter = fluor_cols1[1].checkbox(
-                'Include Compton Scatter Fog',
+                'Include Scatter Fog (Compton + Rayleigh)',
                 value=False,
                 key='fluor_include_scatter',
-                help='When enabled, ranks secondary filters by total secondary energy removed (K-fluorescence + Compton scatter) rather than K-fluorescence alone, preventing thick low-Z filters with heavy Compton scatter from ranking artificially high.'
+                help='When enabled, ranks secondary filters by total secondary energy removed (K-fluorescence + Compton/Rayleigh scatter) rather than K-fluorescence alone, preventing thick low-Z filters with heavy Compton scatter from ranking artificially high.'
             )
             if has_filter:
                 def _format_upstream_depth(depth):
                     chain = " → ".join(
-                        f"{f['material']} ({f['thickness']:.2f} mm)"
+                        f"{f['material']} ({f['thickness']:.3f} mm)"
                         for f in st.session_state.filters[:depth]
                     )
                     label = "Layer 1" if depth == 1 else f"Layers 1–{depth}"
@@ -742,7 +764,7 @@ with col2:
                     for f in st.session_state.filters[:fluor_upstream_depth]
                 ]
                 fluor_stack_summary = " → ".join(
-                    f"{f['material']} ({f['thickness']:.2f} mm)" for f in selected_upstream
+                    f"{f['material']} ({f['thickness']:.3f} mm)" for f in selected_upstream
                 )
                 fluor_opt_btn = fluor_cols1[2].button('🚀 Run Fluorescence Optimizer', type='secondary', key='run_fluor_opt_btn', width='stretch')
             else:
@@ -780,7 +802,7 @@ with col2:
                         'include_scatter': fluor_include_scatter,
                         'candidates': list(st.session_state.enabled_materials),
                         'input_option': input_option,
-                        'uploaded_file_name': uploaded_file.name if uploaded_file else None,
+                        'uploaded_file_name': uploaded_file_key,
                         'spekpy_kvp': spekpy_kvp,
                         'spekpy_th': spekpy_th,
                         'spekpy_targ': spekpy_targ,
@@ -802,7 +824,7 @@ with col2:
                     res.get('include_scatter', False) != fluor_include_scatter or
                     res.get('candidates') != st.session_state.enabled_materials or
                     res['input_option'] != input_option or
-                    res.get('uploaded_file_name') != (uploaded_file.name if uploaded_file else None) or
+                    res.get('uploaded_file_name') != uploaded_file_key or
                     res['spekpy_kvp'] != spekpy_kvp or
                     res['spekpy_th'] != spekpy_th or
                     res['spekpy_targ'] != spekpy_targ or
@@ -828,7 +850,7 @@ with col2:
                     
                     if used_scatter and 'Secondary_elim' in top_fluor_res.columns:
                         st.dataframe(top_fluor_res[['Filter_Material', 'Thickness_mm', 'F_elim', 'Secondary_elim', 'P_kept', 'Score']].style.format({
-                            'Thickness_mm': '{:.2f}',
+                            'Thickness_mm': '{:.3f}',
                             'F_elim': '{:.1%}',
                             'Secondary_elim': '{:.1%}',
                             'P_kept': '{:.1%}',
@@ -836,7 +858,7 @@ with col2:
                         }))
                     else:
                         st.dataframe(top_fluor_res[['Filter_Material', 'Thickness_mm', 'F_elim', 'P_kept', 'Score']].style.format({
-                            'Thickness_mm': '{:.2f}',
+                            'Thickness_mm': '{:.3f}',
                             'F_elim': '{:.1%}',
                             'P_kept': '{:.1%}',
                             'Score': '{:.4f}'
@@ -850,7 +872,7 @@ with col2:
                         mat = row['Filter_Material']
                         thick = row['Thickness_mm']
                         col_idx = idx % 4
-                        if cols_apply_fl[col_idx].button(f"Apply {mat} ({thick:.2f} mm)", key=f"apply_fluor_{mat}", width='stretch'):
+                        if cols_apply_fl[col_idx].button(f"Apply {mat} ({thick:.3f} mm)", key=f"apply_fluor_{mat}", width='stretch'):
                             new_secondary = {'material': mat, 'thickness': round(float(thick), 3)}
                             prev_applied = st.session_state.get('fluor_applied_secondary')
                             if (prev_applied is not None and
@@ -894,7 +916,7 @@ with col2:
                     
         st.markdown('---')
         st.subheader('Target Contrast & Optimization')
-        tab_contrast, tab_opt, tab_emission = st.tabs(['Contrast Analysis', 'Filter Optimizer', 'High-Energy Fluence Optimizer'])
+        tab_contrast, tab_opt, tab_emission, tab_exposure = st.tabs(['Contrast Analysis', 'Filter Optimizer', 'High-Energy Fluence Optimizer', 'Exposure Planner'])
         
         with tab_contrast:
             st.caption("The Contrast Analysis runs automatically when you click **Calculate Spectrum**. It compares the energy deposited by the beam passing through Target A vs Target B based on your current Filter Stack.")
@@ -1055,7 +1077,7 @@ with col2:
                         'scint_mat': scint_mat,
                         'scint_thick': scint_thick,
                         'input_option': input_option,
-                        'uploaded_file_name': uploaded_file.name if uploaded_file else None,
+                        'uploaded_file_name': uploaded_file_key,
                         'spekpy_kvp': spekpy_kvp,
                         'spekpy_th': spekpy_th,
                         'spekpy_targ': spekpy_targ,
@@ -1088,7 +1110,7 @@ with col2:
                     res['scint_mat'] != scint_mat or
                     res['scint_thick'] != scint_thick or
                     res['input_option'] != input_option or
-                    res.get('uploaded_file_name') != (uploaded_file.name if uploaded_file else None) or
+                    res.get('uploaded_file_name') != uploaded_file_key or
                     res['spekpy_kvp'] != spekpy_kvp or
                     res['spekpy_th'] != spekpy_th or
                     res['spekpy_targ'] != spekpy_targ or
@@ -1108,10 +1130,10 @@ with col2:
                 
                 st.subheader('Optimization Results')
                 if used_pre_filters:
-                    pre_desc = " → ".join(f"{f['material']} ({f['thickness']:.2f} mm)" for f in used_pre_filters)
-                    st.write(f"Top additional filter thicknesses behind `{pre_desc}` (Max {opt_time_limit}x additional Time Penalty):")
+                    pre_desc = " → ".join(f"{f['material']} ({f['thickness']:.3f} mm)" for f in used_pre_filters)
+                    st.write(f"Top additional filter thicknesses behind `{pre_desc}` (Max {res['time_penalty_limit']:g}x additional Time Penalty):")
                 else:
-                    st.write(f"Top filter thicknesses balancing Dynamic Contrast against detector saturation limits (Max {opt_time_limit}x Time Penalty):")
+                    st.write(f"Top filter thicknesses balancing Dynamic Contrast against detector saturation limits (Max {res['time_penalty_limit']:g}x Time Penalty):")
                 
                 opt_display_cols = ['Plot', 'Filter_Material', 'Thickness_mm', 'Dynamic_CNR', 'Time_Penalty']
                 opt_disabled_cols = ['Filter_Material', 'Thickness_mm', 'Dynamic_CNR', 'Time_Penalty']
@@ -1123,7 +1145,7 @@ with col2:
                     column_config={
                         'Plot': st.column_config.CheckboxColumn('Plot', help="Select to display on the chart below"),
                         'Filter_Material': 'Material',
-                        'Thickness_mm': st.column_config.NumberColumn('Thickness (mm)', format='%.2f'),
+                        'Thickness_mm': st.column_config.NumberColumn('Thickness (mm)', format='%.3f'),
                         'Dynamic_CNR': st.column_config.NumberColumn('Normalized CNR', format='%.8f'),
                         'Time_Penalty': st.column_config.NumberColumn('Time Penalty', format='%.1fx'),
                         'Secondary_Fog_Pct': st.column_config.NumberColumn('Secondary Fog (%)', format='%.2f %%'),
@@ -1143,7 +1165,7 @@ with col2:
                     mat = row['Filter_Material']
                     thick = row['Thickness_mm']
                     col_idx = idx % 4
-                    if cols_apply[col_idx].button(f"Apply {mat} ({thick:.2f} mm)", key=f"apply_opt_{mat}", width='stretch'):
+                    if cols_apply[col_idx].button(f"Apply {mat} ({thick:.3f} mm)", key=f"apply_opt_{mat}", width='stretch'):
                         new_layer = {'material': mat, 'thickness': round(float(thick), 3)}
                         if used_pre_filters:
                             st.session_state.filters = [f.copy() for f in used_pre_filters] + [new_layer]
@@ -1159,7 +1181,7 @@ with col2:
                 fig_opt = make_subplots(specs=[[{"secondary_y": True}]])
                 
                 for m in top_materials:
-                    m_df = df_opt_res[(df_opt_res['Filter_Material'] == m) & (df_opt_res['Time_Penalty'] <= 12.0)]
+                    m_df = df_opt_res[(df_opt_res['Filter_Material'] == m) & (df_opt_res['Time_Penalty'] <= res['time_penalty_limit'] * 1.05)]
                     fig_opt.add_trace(go.Scatter(x=m_df['Time_Penalty'], y=m_df['Dynamic_CNR'], name=f'{m} Dynamic CNR'), secondary_y=False)
                     fig_opt.add_trace(go.Scatter(x=m_df['Time_Penalty'], y=m_df['Thickness_mm'], name=f'{m} Thickness', line=dict(dash='dot'), visible='legendonly'), secondary_y=True)
                     
@@ -1170,7 +1192,7 @@ with col2:
                 )
                 fig_opt.update_yaxes(title_text="CNR / sqrt(capacity in keV)", secondary_y=False)
                 fig_opt.update_yaxes(title_text="Filter Thickness (mm)", secondary_y=True)
-                fig_opt.update_xaxes(title_text="Time Penalty (x)", range=[1.0, 5.0])
+                fig_opt.update_xaxes(title_text="Time Penalty (x)", range=[1.0, max(1.5, res['time_penalty_limit'])])
                 
                 st.plotly_chart(fig_opt, width='stretch')
         with tab_emission:
@@ -1231,7 +1253,7 @@ with col2:
                     df_em.head(50),
                     column_config={
                         'Filter_Material': 'Material',
-                        'Thickness_mm': st.column_config.NumberColumn('Thickness (mm)', format='%.2f'),
+                        'Thickness_mm': st.column_config.NumberColumn('Thickness (mm)', format='%.3f'),
                         'Removed_Low_Pct': st.column_config.NumberColumn(f'Removed <{thresh_used:g} keV (%)', format='%.2f %%'),
                         'Kept_High_Pct': st.column_config.NumberColumn(f'Kept >={thresh_used:g} keV (%)', format='%.2f %%'),
                         'Score': st.column_config.NumberColumn('Score', format='%.0f')
@@ -1248,12 +1270,47 @@ with col2:
                     mat = row['Filter_Material']
                     thick = row['Thickness_mm']
                     col_idx = idx % 4
-                    if cols_apply_em[col_idx].button(f"Apply {mat} ({thick:.2f} mm)", key=f"apply_em_{mat}_{idx}", width='stretch'):
+                    if cols_apply_em[col_idx].button(f"Apply {mat} ({thick:.3f} mm)", key=f"apply_em_{mat}_{idx}", width='stretch'):
                         st.session_state.filters = [{'material': mat, 'thickness': round(float(thick), 3)}]
                         sync_filter_widget_state()
                         save_filters()
                         st.session_state.calculated_spectrum = None
                         st.rerun()
+
+        with tab_exposure:
+            st.caption('Enter an exposure you have already recorded, and this estimates the frame time your current Filter Stack needs. Both use the kVp, anode, tube window and scintillator selected above, and must use the same detector gain and binning. Levels must be dark-subtracted. The estimate covers the primary beam only, so confirm it with a test shot.')
+            if input_option != 'Generate with SpekPy':
+                st.info("Select 'Generate with SpekPy' as the input spectrum to use the exposure planner.")
+            else:
+                ref_cols = st.columns(5)
+                ref_filters_str = ref_cols[0].text_input('Reference Filters (mm)', value='Cu 0.5, Al 1', key='exp_ref_filters')
+                ref_distance = ref_cols[1].number_input('Reference Source-Detector (mm)', min_value=1.0, value=800.0, step=10.0, key='exp_ref_distance')
+                ref_current = ref_cols[2].number_input('Reference Current (µA)', min_value=0.1, value=100.0, step=5.0, key='exp_ref_current')
+                ref_frame = ref_cols[3].number_input('Reference Frame Time (ms)', min_value=0.1, value=333.0, step=10.0, key='exp_ref_frame')
+                ref_level = ref_cols[4].number_input('Reference Level (0-1)', min_value=0.001, max_value=1.0, value=0.7, step=0.05, format='%.3f', key='exp_ref_level')
+                new_cols = st.columns(5)
+                current_stack = ', '.join(f"{f['material']} {f['thickness']:g}" for f in st.session_state.filters) or 'none'
+                new_cols[0].markdown(f'**Planned filters**  \n{current_stack}')
+                new_distance = new_cols[1].number_input('Planned Source-Detector (mm)', min_value=1.0, value=800.0, step=10.0, key='exp_new_distance')
+                new_current = new_cols[2].number_input('Planned Current (µA)', min_value=0.1, value=100.0, step=5.0, key='exp_new_current')
+                target_level = new_cols[3].number_input('Target Level (0-1)', min_value=0.001, max_value=1.0, value=0.7, step=0.05, format='%.3f', key='exp_target_level')
+                try:
+                    from exposure_planner import parse_filter_stack, plan_exposure
+                    plan = plan_exposure(
+                        {'filters': parse_filter_stack(ref_filters_str), 'distance_mm': ref_distance,
+                         'current_ua': ref_current, 'frame_ms': ref_frame, 'level': ref_level},
+                        {'filters': st.session_state.filters, 'distance_mm': new_distance,
+                         'current_ua': new_current},
+                        target_level, kvp=spekpy_kvp, th=spekpy_th, targ=spekpy_targ, dk=0.5,
+                        tube_window=tube_window, scint_mat=scint_mat, scint_thick=scint_thick)
+                    plan_cols = st.columns(3)
+                    plan_cols[0].metric('Frame time needed', f"{plan['frame_ms']:.0f} ms")
+                    plan_cols[1].metric('Level at reference frame time', f"{plan['level_at_reference_time']:.3f}")
+                    plan_cols[2].metric('Signal per mAs vs reference', f"{plan['signal_ratio']:.3g}x")
+                    if plan['level_at_reference_time'] >= 1.0:
+                        st.warning('The detector would saturate at the reference frame time and planned current.')
+                except Exception as e:
+                    st.error(f'Exposure estimate failed: {e}')
 
     else:
         st.info('Configure filters and click "Calculate Spectrum" to see the result.')
