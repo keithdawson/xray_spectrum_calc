@@ -179,6 +179,18 @@ def get_element_properties(symbol_or_z):
         sym = str(symbol_or_z).capitalize()
         return SYM_TO_Z.get(sym, None), sym
 
+def normalize_material(name):
+    """Return the canonical filter name for a symbol, atomic number or 'Air'.
+
+    Unrecognized names are returned stripped so callers can report them.
+    """
+    text = str(name).strip()
+    if text.lower() == 'air':
+        return 'Air'
+    z, sym = get_element_properties(text)
+    return sym if z in SYM_TO_Z.values() and sym in SYM_TO_Z else text
+
+
 def load_data(edpl_folder, attenuation_csv):
     """Loads EPDL files and attenuation master list."""
     att_df = pd.read_csv(attenuation_csv)
@@ -604,6 +616,9 @@ Example Usage:
     p.add_argument('--save-fluorescence', action='store_true', help='Save a separate CSV with only the fluorescence component (_fluoro.csv).')
     
     args = p.parse_args()
+    if args.beam_angle_deg is None and (
+            (args.filter_to_detector_mm is None) != (args.detector_diameter_mm is None)):
+        p.error('--filter-to-detector-mm and --detector-diameter-mm must be given together.')
 
     # --- Parse Filters ---
     if len(args.filter_materials) != len(args.filter_thicknesses_mm):

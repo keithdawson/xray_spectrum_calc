@@ -28,6 +28,7 @@ rationale.
 - `ct_optimizer.py` — fluorescence-suppression and CNR filter optimizers.
 - `ct_physics.py` — target contrast + scintillator energy deposition
   (weights deposited energy by mu_en/mu).
+- `exposure_planner.py` — scales a recorded flat-field exposure to a new stack.
 - `emission_optimizer.py` — sweeps filters to isolate W K-lines (>= 57 keV);
   caches results to `emission_opt_results_*.csv`.
 

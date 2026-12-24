@@ -1,5 +1,6 @@
 """Analytic detector/noise and optimizer regressions; no SpekPy required."""
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -8,6 +9,7 @@ import pandas as pd
 import ct_optimizer
 import ct_physics
 from ct_materials import MATERIAL_DEFINITIONS
+from spectrum_utils import integrate_spectrum
 
 
 def ideal_response(energies, material, thickness):
@@ -209,10 +211,9 @@ class FluorescenceOptimizerTests(unittest.TestCase):
                 return primary + fluorescence, fluorescence, np.zeros(3), np.ones(3)
             if thickness == 0:
                 return photons, np.zeros(3), np.zeros(3), np.ones(3)
-            if photons[2] == 0:
-                # Air absorption belongs after this excitation, not before it.
-                np.testing.assert_array_equal(photons, fluorescence)
-            emitted = np.array([0.1 if photons[2] > 0 else 0.2, 0.0, 0.0])
+            # Air absorption belongs after this excitation, not before it.
+            np.testing.assert_array_equal(photons, primary + fluorescence)
+            emitted = np.array([0.01 * photons[2] + 0.1 * photons[1], 0.0, 0.0])
             return photons * 0.8 + emitted, emitted, np.zeros(3), np.full(3, 0.8)
 
         with patch.object(ct_optimizer.aff, 'process_single_layer', side_effect=layer):
@@ -246,10 +247,7 @@ class FluorescenceOptimizerTests(unittest.TestCase):
                 return primary + first_fluorescence, first_fluorescence, np.zeros(3), np.ones(3)
             if thickness == 0.0:
                 return photons, np.zeros(3), np.zeros(3), np.ones(3)
-            if photons[2] > 0:
-                emitted = np.array([0.1, 0.0, 0.0])
-            else:
-                emitted = np.array([0.2, 0.0, 0.0]) if calc_fluorescence else np.zeros(3)
+            emitted = np.array([0.01 * photons[2] + 0.1 * photons[1], 0.0, 0.0])
             return photons * 0.8 + emitted, emitted, np.zeros(3), np.full(3, 0.8)
 
         with patch.object(ct_optimizer.aff, 'process_single_layer', side_effect=layer):
@@ -323,6 +321,27 @@ class FluorescenceOptimizerTests(unittest.TestCase):
         self.assertEqual(top_fluor_only.iloc[0]['Filter_Material'], 'ScatterFilter')
         self.assertEqual(top_with_scatter.iloc[0]['Filter_Material'], 'CleanFilter')
         self.assertGreater(top_with_scatter.iloc[0]['Secondary_elim'], 0.5)
+
+    def test_sweep_matches_sequential_full_stack(self):
+        energies = np.arange(20.0, 160.0, 1.0)
+        primary = np.exp(-((energies - 90.0) / 35.0) ** 2) * 1e6
+        geometry = {'beam_angle_deg': 60.0}
+        upstream = [{'material': 'W', 'thickness': 0.2}, {'material': 'Sn', 'thickness': 0.2}]
+        sweep, _ = ct_optimizer.run_fluorescence_optimization(
+            energies, primary, candidate_materials=['Cu'], geom_params=geometry,
+            include_scatter=True, upstream_filters=upstream)
+        row = sweep.iloc[25]
+        total, fluorescence, scatter = primary, 0.0, 0.0
+        for layer in upstream + [{'material': 'Cu', 'thickness': row['Thickness_mm']}]:
+            total, new_f, new_s, transmission = ct_optimizer.aff.process_single_layer(
+                energies, total, layer['material'], layer['thickness'],
+                ct_physics._attenuation_table(),
+                Path(ct_physics.__file__).with_name('pyne_edpl'), geometry)
+            fluorescence = fluorescence * transmission + new_f
+            scatter = scatter * transmission + new_s
+        for column, spectrum in (('F_Total', fluorescence), ('S_Total', scatter)):
+            np.testing.assert_allclose(
+                row[column], integrate_spectrum(energies, spectrum * energies), rtol=1e-10)
 
     def test_multi_layer_upstream_filters_cascade(self):
         energies = np.array([10.0, 20.0, 40.0])
