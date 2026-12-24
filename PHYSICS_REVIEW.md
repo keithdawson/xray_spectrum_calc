@@ -43,7 +43,8 @@ J(E, E', c) = integral from 0 to T of
 The implementation evaluates this analytically using a cancellation-resistant
 exponential difference. Isotropic fluorescence integrates `J dc/2` over the
 accepted cone and multiplies by K photoionization, fluorescence yield and line
-branching. Incoherent (Compton) scatter weights the Klein–Nishina differential
+branching. For fluorescence, both `mu` values exclude scatter, because a scattered
+photon can still excite the K shell or escape. Incoherent (Compton) scatter weights the Klein–Nishina differential
 shape by the Waller–Hartree / Hubbell et al. (1975) atomic incoherent scattering
 function `S(q, Z)` with `q = (E / 12.3984193 keV·Å) sqrt((1-c)/2)` (normalized
 over `c in [-1, 1]` using a `s = sin(theta/2)` quadrature rule that removes the
@@ -91,13 +92,14 @@ factors for a real detector.
 
 | Foil | Fluorescence before | Fluorescence after | Scatter (isotropic Compton) | Scatter (Compton `S(q,Z)`) | Scatter (Compton `S(q,Z)` + Rayleigh `|F(q,Z)|²`) |
 |---|---:|---:|---:|---:|---:|
-| Cu 0.05 mm | 196,235 | 193,992 | 24,868 | 16,116 | 709,983 |
-| Mo 0.05 mm | 974,253 | 968,437 | 18,476 | 12,401 | 761,682 |
-| Ta 0.05 mm | 219,385 | 218,755 | 19,478 | 11,009 | 1,798,742 |
-| W 0.10 mm | 226,198 | 224,656 | 22,044 | 12,968 | 1,906,173 |
+| Cu 0.05 mm | 196,235 | 203,176 | 24,868 | 16,116 | 709,983 |
+| Mo 0.05 mm | 974,253 | 1,016,089 | 18,476 | 12,401 | 761,682 |
+| Ta 0.05 mm | 219,385 | 227,417 | 19,478 | 11,009 | 1,798,742 |
+| W 0.10 mm | 226,198 | 245,517 | 22,044 | 12,968 | 1,906,173 |
 
 Primary transmission changes by less than 0.04% in these examples. Fluorescence
-falls by approximately 0.3–1.1%. While Waller–Hartree binding (`S(0, Z) = 0`)
+rises by approximately 4–9%: oblique escape lowers it by 0.3–1.1%, and keeping
+scattered photons in the foil (see "Comparison with Geant4") raises it. While Waller–Hartree binding (`S(0, Z) = 0`)
 suppresses forward 30°-cone incoherent Compton scatter to 11,009–16,116
 photons/cm²/mAs, coherent (Rayleigh) scatter has `F(0, Z) = Z` (`|F(0, Z)|² = Z²`),
 which strongly concentrates elastic scatter into forward angles (`θ <= 15°`) and
@@ -124,6 +126,57 @@ The standalone 220-kVp, 2-mm-maximum high-energy optimizer still ranks
 Zr 0.19 mm first. Its score changes by -0.082%; Tm's score changes by +3.62%
 because bin-centre handling matters near its edge and the W characteristic
 lines. The Sm optimum changes from 0.09 to 0.08 mm.
+
+## Comparison with Geant4
+
+`monte_carlo/` holds an independent Geant4 11.5 simulation of the foils, and
+`test_monte_carlo_reference.py` checks the model against its stored results. The
+two share the SpekPy source spectrum, densities and atomic masses, so this does
+not test the source. It is not a measurement of a real scanner. Values are
+model / Geant4 for a 220 kVp W spectrum and a 30° cone unless noted. Statistical
+uncertainty is 1% or less for fluorescence, except Cu (3–5%) and Mo 0.5 mm (1.6%).
+
+| Foil | Primary | Fluorescence before | Fluorescence now | Scatter |
+|---|---:|---:|---:|---:|
+| Cu 0.5 mm | 0.996 | 0.90 | 1.05 | 0.93 |
+| Cu 1 mm | 0.993 | 0.87 | 1.10 | 0.93 |
+| Mo 0.1 mm | 1.000 | 0.92 | 1.00 | 0.90 |
+| Mo 0.5 mm | 0.999 | 0.83 | 1.02 | 0.89 |
+| Ag 0.1 mm | 1.000 | 0.92 | 1.00 | 0.90 |
+| Sn 0.5 mm | 1.000 | 0.83 | 1.02 | 0.89 |
+| Gd 0.1 mm | 0.999 | 0.95 | 0.99 | 1.03 |
+| W 0.1 mm | 0.992 | 0.91 | 0.98 | 1.10 |
+| W 0.3 mm | 0.979 | 0.80 | 1.01 | 1.06 |
+| Pb 0.25 mm | 0.990 | 0.87 | 0.96 | 1.07 |
+
+**Fluorescence, corrected.** For very thin foils the model matched Geant4 within
+about 2%, so yields and K cross sections were right. In thicker foils it treated
+every scattered photon as lost. Now only absorption removes the exciting and
+line photons. Nothing was fitted to the simulation. Foils not used to choose the
+correction (Nb, In, Er, Au, Zr, and Sn and W with Geant4's PENELOPE physics)
+agree within 3%. Copper, whose fluorescence is small, is 5–10% high.
+
+**Remaining differences, not corrected.**
+
+- Coherent scatter depends on the database. For a thin foil, Geant4's own
+  Livermore and PENELOPE models differ from each other by 2–14% in a 30° cone. For
+  Gd, Ta, W and Pb the app's cross sections are up to 10–23% higher near the K
+  edge, consistent with their leaving out anomalous dispersion. That also
+  explains most of the 1–2% primary difference for W and Ta.
+- Repeated scatter within a foil is omitted: about 1–4% of accepted scatter at 30°
+  and up to 12% over a full hemisphere.
+- Stray photons pass straight through later layers. For the stacks tested, total
+  stray radiation is within 4% of Geant4 for cones up to 90° but 13–14% high at
+  180°, where fluorescence alone is 17–21% high.
+- Detector width is treated as the diameter of a circle. For a 250 mm square panel
+  900 mm from a point source, with the filter 50 mm from the source, fluorescence
+  is 15–25% low but scatter is up to 14% high. The two partly cancel: the stray
+  share of the detector signal is 0.9–1.3% in both calculations. Correcting the
+  area alone would make the total worse.
+
+At 220 kVp the contrast optimizer's best thicknesses do not change. The
+fluorescence optimizer's first-choice material is the same in all six cases
+tried, and its thickness moves by at most 0.04 mm.
 
 ## Validation and recommended next work
 
@@ -153,11 +206,12 @@ For quantitative industrial-CT prediction, the next improvements should be:
    optical response, event-level energy-deposition moments, fluorescence
    reabsorption/escape and measured gain/noise. The present variance can be too
    small at a fixed mean, and CNR rankings can change with the detector.
-3. **Transport benchmark against measurement or Monte Carlo.** Include L/M
-   fluorescence, repeated interactions within each layer, object/air scatter
-   and angular transport between layers. Heavy-element L emission can matter
-   at lower tube voltages even when K fluorescence is absent. Test foil order,
-   thickness and cone width against Geant4/PENELOPE or calibrated measurements.
+3. **Comparison with calibrated measurements.** The Geant4 comparison below tests
+   the calculation, not a scanner. Flat fields with known filters are still
+   needed. Remaining transport gaps are L/M fluorescence, repeated scatter
+   within a layer, object/air scatter and angular transport between layers.
+   Heavy-element L emission can matter at lower tube voltages even when K
+   fluorescence is absent.
 4. **Cross-section consistency and uncertainty.** Compare low-Z high-energy
    Kissel partial rates with independent data; replace or qualify questionable
    tails. Differences between databases are particularly sensitive near edges.

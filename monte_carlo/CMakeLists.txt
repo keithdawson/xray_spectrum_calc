@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(filter_mc CXX)
+find_package(Geant4 REQUIRED)
+include(${Geant4_USE_FILE})
+add_executable(filter_mc filter_mc.cc)
+target_link_libraries(filter_mc ${Geant4_LIBRARIES})

@@ -34,6 +34,8 @@ rationale.
 - `emission_optimizer.py` — sweeps filters to isolate W K-lines (>= 57 keV);
   caches results to `emission_opt_results_*.csv`. The app passes its own
   spectrum (`spectrum=`), which is not cached.
+- `monte_carlo/` — Geant4 reference simulation and stored results, read by
+  `test_monte_carlo_reference.py`. Geant4 is only needed to add cases.
 
 ## Data (all generated — do not hand-edit)
 
