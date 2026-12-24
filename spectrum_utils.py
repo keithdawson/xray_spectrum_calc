@@ -3,6 +3,8 @@
 Interior bin boundaries are centre midpoints; outer half-widths use the
 nearest spacing. Integrals therefore include full first/last bins.
 """
+from functools import lru_cache
+
 import numpy as np
 
 
@@ -24,7 +26,11 @@ def integrate_spectrum(energies, density, axis=-1):
 
 
 def make_attenuation_interpolator(table_energies, coefficients):
-    """Build a reusable log-log interpolator for a validated attenuation table."""
+    """Return a reusable log-log interpolator for a validated attenuation table.
+
+    Identical tables return the same function object, so callers can use it as
+    a cache key.
+    """
     table = np.asarray(table_energies, dtype=float)
     values = np.asarray(coefficients, dtype=float)
     if (table.ndim != 1 or table.size < 2 or values.shape != table.shape
@@ -32,10 +38,16 @@ def make_attenuation_interpolator(table_energies, coefficients):
             or not np.all(np.isfinite(table)) or np.any(values <= 0)
             or not np.all(np.isfinite(values))):
         raise ValueError("Attenuation data must be positive, finite and ordered by unique energy.")
+    return _cached_interpolator(table.tobytes(), values.tobytes())
+
+
+@lru_cache(maxsize=256)
+def _cached_interpolator(table_bytes, value_bytes):
+    table = np.frombuffer(table_bytes)
     t_min = float(table[0])
     t_max = float(table[-1])
     log_table = np.log(table)
-    log_values = np.log(values)
+    log_values = np.log(np.frombuffer(value_bytes))
 
     def interpolate(energies):
         query = np.asarray(energies, dtype=float)

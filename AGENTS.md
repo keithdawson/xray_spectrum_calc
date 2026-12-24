@@ -25,12 +25,15 @@ rationale.
   `PRACTICAL_FILTER_MATERIALS`).
 - `app.py` — Streamlit UI. Persists filter stack to `.last_filters.json`
   and the enabled-materials selection to `.material_settings.json`.
+- `app_settings.py` — defaults, limits and saving of the app's other inputs
+  (`.app_settings.json`). Add new sidebar/tab inputs here, keyed by widget key.
 - `ct_optimizer.py` — fluorescence-suppression and CNR filter optimizers.
 - `ct_physics.py` — target contrast + scintillator energy deposition
   (weights deposited energy by mu_en/mu).
 - `exposure_planner.py` — scales a recorded flat-field exposure to a new stack.
 - `emission_optimizer.py` — sweeps filters to isolate W K-lines (>= 57 keV);
-  caches results to `emission_opt_results_*.csv`.
+  caches results to `emission_opt_results_*.csv`. The app passes its own
+  spectrum (`spectrum=`), which is not cached.
 
 ## Data (all generated — do not hand-edit)
 

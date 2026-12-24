@@ -91,6 +91,16 @@ class EmissionOptimizerTests(unittest.TestCase):
             with self.subTest(bad_mats=bad_mats), self.assertRaises(ValueError):
                 optimizer.run_emission_optimizer(kvp=100, dk=40, filter_materials=bad_mats)
 
+    def test_supplied_spectrum_matches_generated_one_and_is_not_cached(self):
+        expected = self.run_with_spectrum([40, 80], [3, 7], max_thickness_mm=0.1)
+        for path in self.folder.glob('emission_opt_results_*.csv'):
+            path.unlink()
+        with patch.object(optimizer, 'DATA_DIR', self.folder):
+            result = optimizer.run_emission_optimizer(
+                max_thickness_mm=0.1, filter_materials=['Cu'], spectrum=([40, 80], [3, 7]))
+        pd.testing.assert_frame_equal(result, expected)
+        self.assertEqual(list(self.folder.glob('emission_opt_results_*.csv')), [])
+
 
 if __name__ == '__main__':
     unittest.main()

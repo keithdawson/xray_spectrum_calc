@@ -13,7 +13,8 @@ import numpy as np
 import pandas as pd
 import spekpy as sp
 
-from spectrum_utils import interpolate_attenuation
+from ct_physics import validate_spectrum
+from spectrum_utils import energy_bin_widths, interpolate_attenuation
 
 DATA_DIR = Path(__file__).resolve().parent
 CACHE_VERSION = 2
@@ -26,7 +27,7 @@ def _best_per_material(df):
 
 
 def _band_energy_weights(energies, dk, threshold_kev):
-    """Integrate E dE over each uniform SpekPy bin on both sides of a cut.
+    """Integrate E dE over each bin (width dk, scalar or per bin) on both sides of a cut.
 
     Fluence is a density per keV at bin centers. Splitting the bin containing
     the threshold avoids losing an interval, including when dk does not
@@ -55,7 +56,7 @@ def _cache_path(settings, attenuation_path, materials, densities):
 
 
 def run_emission_optimizer(kvp=220, max_thickness_mm=2.0, th=12, targ='W', dk=0.1,
-                           *, threshold_kev=57.0, filter_materials=None):
+                           *, threshold_kev=57.0, filter_materials=None, spectrum=None):
     """Find a primary-beam hardening filter for each practical material.
 
     Maximize (removed low-band energy fluence %) * (retained high-band
@@ -63,6 +64,9 @@ def run_emission_optimizer(kvp=220, max_thickness_mm=2.0, th=12, targ='W', dk=0.
     default); it includes the entire high-energy continuum. Results are
     screening estimates before filter-generated fluorescence/scatter and
     should be evaluated with the full stack model before selecting a filter.
+
+    Pass spectrum=(energies, photon_density) to optimize an existing beam. The
+    tube settings (kvp, th, targ, dk) are then unused and nothing is cached.
     """
     from apply_filter_and_fluorescence import (
         DENSITIES, PRACTICAL_FILTER_MATERIALS, SYM_TO_Z,
@@ -74,6 +78,10 @@ def run_emission_optimizer(kvp=220, max_thickness_mm=2.0, th=12, targ='W', dk=0.
         raise ValueError('Spectrum and thickness settings must be finite.')
     if dk <= 0 or max_thickness_mm < 0.01:
         raise ValueError('Energy bin width must be positive and maximum thickness at least 0.01 mm.')
+    if spectrum is not None:
+        energies, fluxes = validate_spectrum(*spectrum)
+        dk = energy_bin_widths(energies)
+        kvp = energies[-1]
     if not 0 < threshold_kev < kvp:
         raise ValueError('The energy threshold must be positive and below the tube voltage.')
 
@@ -86,17 +94,19 @@ def run_emission_optimizer(kvp=220, max_thickness_mm=2.0, th=12, targ='W', dk=0.
         raise ValueError('filter_materials must be a non-empty list of valid element symbols.')
 
     attenuation_path = DATA_DIR / 'attenuation_coefficients_long.csv'
-    settings = dict(kvp=kvp, max_thickness_mm=max_thickness_mm, th=th,
-                    targ=targ, dk=dk, threshold_kev=threshold_kev)
-    cache_file = _cache_path(settings, attenuation_path, materials, DENSITIES)
-    if cache_file.exists():
-        return _best_per_material(pd.read_csv(cache_file))
+    cache_file = None
+    if spectrum is None:
+        settings = dict(kvp=kvp, max_thickness_mm=max_thickness_mm, th=th,
+                        targ=targ, dk=dk, threshold_kev=threshold_kev)
+        cache_file = _cache_path(settings, attenuation_path, materials, DENSITIES)
+        if cache_file.exists():
+            return _best_per_material(pd.read_csv(cache_file))
 
-    print(f'Running high-energy fluence optimizer for {kvp:g} kVp...')
-    s = sp.Spek(kvp=kvp, th=th, targ=targ, dk=dk)
-    # edges=True creates duplicated staircase coordinates for plotting,
-    # not the energy centers required for attenuation calculations.
-    energies, fluxes = s.get_spectrum(edges=False)
+        print(f'Running high-energy fluence optimizer for {kvp:g} kVp...')
+        s = sp.Spek(kvp=kvp, th=th, targ=targ, dk=dk)
+        # edges=True creates duplicated staircase coordinates for plotting,
+        # not the energy centers required for attenuation calculations.
+        energies, fluxes = s.get_spectrum(edges=False)
     low_weights, high_weights = _band_energy_weights(energies, dk, threshold_kev)
     low_power_bins = fluxes * low_weights
     high_power_bins = fluxes * high_weights
@@ -137,5 +147,6 @@ def run_emission_optimizer(kvp=220, max_thickness_mm=2.0, th=12, targ='W', dk=0.
             })
 
     df_res = pd.DataFrame(results).sort_values(by='Score', ascending=False).reset_index(drop=True)
-    df_res.to_csv(cache_file, index=False)
+    if cache_file is not None:
+        df_res.to_csv(cache_file, index=False)
     return _best_per_material(df_res)
