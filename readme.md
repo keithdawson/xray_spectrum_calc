@@ -8,7 +8,7 @@ A toolset for calculating X-ray spectrum attenuation through filter stacks, incl
 - **Filter Attenuation**: Calculates transmission through multiple layers of materials (all elements Z=1-92, NIST data with exact absorption-edge steps).
 - **Fluorescence Generation**: Calculates K-alpha and K-beta fluorescence emitted by filters when excited by the beam, for any filter element Z=11-92 (Kissel K-shell cross-sections, Krause yields, weighted line energies; 1–300 keV).
 - **Compton & Rayleigh Scatter**: Single-collision transport combining incoherent (Compton) scatter with Waller–Hartree (`Klein–Nishina × S(q, Z)`) angular weighting and Compton recoil energy loss, plus coherent (Rayleigh) elastic scatter weighted by Hubbell relativistic atomic form factors `(1 + cos²θ) |F(q, Z)|²` and `CS_Rayl` (`MT502`).
-- **Acceptance Geometry**: Integrates secondary radiation over a specified forward cone through a plane slab, specified either directly in degrees or computed from physical filter-to-detector distance and detector aperture diameter (`--filter-to-detector-mm` / `--detector-diameter-mm` or the `📐 Cone Geometry` calculator).
+- **Acceptance Geometry**: Integrates secondary radiation over a specified forward cone through a plane slab, specified either directly in degrees or computed from physical filter-to-detector distance and detector aperture diameter (`--filter-to-detector-mm` / `--detector-diameter-mm` or **Stray radiation angle** in the app).
 - **CT Context**: Shared NIST target attenuation and an idealized first-interaction scintillator response weighted by mu_en/mu. CNR uses energy-weighted compound-Poisson variance (with optional inclusion of filter secondary fog). Finite-screen escape/reabsorption and detector noise require further validation.
 
 ## Project Goals & CT Physics
@@ -39,13 +39,17 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-- **Spectrum input**: generate with SpekPy (kVp, anode angle/material, 0.1 keV default bins) or load/upload a CSV.
-- **Filter stack editor**: reorderable material + thickness rows, persisted between sessions (`.last_filters.json`).
-- **Results**: power/flux at the DUT with run-over-run deltas, fluorescence and scatter (Compton + Rayleigh) power shown separately (increases flagged red — more fog is bad), log-scale and display-rebinning chart controls, CSV downloads for all three components.
-- **Material selection** (⚙️ Materials): choose which foil elements the dropdowns and optimizers use, from a curated list of 36 practically-purchasable materials; persisted in `.material_settings.json`.
-- **Optimizers**: Cascading Fluorescence (multi-layer graded-Z secondary filter optimization to absorb upstream fluorescence and optional scatter fog), CNR Filter (penetration vs contrast under shadowing, with optional pre-filtration stack mode and secondary-fog noise penalty), High-Energy Fluence (preserve the entire band above a configurable threshold, default 57 keV). Work with any input spectrum and include one-click "Apply" buttons to push results into the filter stack.
-- **Exposure planner**: scales a flat-field exposure you have already recorded to a new filter stack, distance or tube current, and reports the frame time needed for a target detector level (primary beam only).
-- **Contrast analysis**: energy deposited in the scintillator through Target A vs Target B, compound-Poisson CNR per √exposure, and the |A-B| difference trace showing where the contrast comes from.
+Everything that describes the setup is in the sidebar, and results update as you change it.
+
+- **X-ray source**: generate a spectrum with SpekPy (kVp, current in µA, anode, distance) or load/upload a CSV.
+- **Filters**: reorderable layers with undo. Type any element symbol or atomic number, or pick from the list. **Materials** sets which of 36 practically-purchasable foil elements are listed and searched.
+- **Sample and detector**: the background and feature you want to tell apart, and the scintillator.
+- **Spectrum tab**: average energy, beam energy kept, power and photons at the board, fluorescence and scatter shares, chart and CSV downloads. **Pin to compare** keeps a result as the baseline for every change shown and overlays its curve.
+- **Contrast tab**: contrast and contrast to noise, by default looking through the same board and dense part as the contrast finder. Contrast to noise is given at equal detector brightness (what the finder ranks by) and at equal exposure.
+- **Find a filter tab**: *Best contrast* (penetration vs contrast through dense parts, with an optional extra layer on the current stack and optional stray-radiation noise), *Absorb filter fluorescence* (a layer behind the stack that absorbs its fluorescence and optionally scatter), and *Cut soft X-rays* (removes energy below a cutoff, default 57 keV). All three search the beam set in the sidebar, compare with a stated baseline, and can apply a result to the stack.
+- **Plan an exposure tab**: scales a flat-field exposure you have already recorded to a new filter stack, distance or tube current, and reports the frame time needed for a target detector level (primary beam only).
+
+Filters, materials and settings are remembered between sessions in `.last_filters.json`, `.material_settings.json` and `.app_settings.json` in the folder the app is started from. The app needs Streamlit 1.53 or newer.
 
 Offline installers for machines without internet can be built with `package_windows.ps1` / `package_linux.ps1` (bundles Python + wheels into `deploy_windows/` / `deploy_linux/`).
 

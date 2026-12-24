@@ -18,6 +18,7 @@ pip download -d $WheelsDir --platform win_amd64 --python-version 3.11 --only-bin
 # Copy application files
 Write-Host "Copying application files..."
 Copy-Item "app.py" -Destination $DeployDir -Force
+Copy-Item "app_settings.py" -Destination $DeployDir -Force
 Copy-Item "apply_filter_and_fluorescence.py" -Destination $DeployDir -Force
 Copy-Item "spectrum_utils.py" -Destination $DeployDir -Force
 Copy-Item "scatter_transport.py" -Destination $DeployDir -Force

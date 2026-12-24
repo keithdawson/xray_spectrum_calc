@@ -252,10 +252,14 @@ def _depth_integral(mu_in, mu_out_oblique, mass_thickness):
                                     * mass_thickness) * exprel)
 
 
-def _adaptive_scatter_counts(energy, incident_counts, mu_total, mu_incoherent,
-                             mass_thickness, cos_min, attenuation_at_energy,
-                             atomic_number=None):
-    """Integrate separately between output energy centers to resolve line shapes.
+@lru_cache(maxsize=1)
+def _adaptive_scatter_kernel(energy_bytes, source_bytes, cos_min, attenuation_at_energy,
+                             atomic_number):
+    """Precompute everything in the angular integral that ignores filter thickness.
+
+    Optimizers evaluate many thicknesses of one material with one incident
+    spectrum; only the depth integral changes between those calls. One entry
+    is kept because it holds every angular node (up to ~100 MB for wide cones).
 
     Within each interval the deposition weights are smooth. Four angles are
     sufficient for its short Compton energy range; wide angular intervals or
@@ -263,7 +267,8 @@ def _adaptive_scatter_counts(energy, incident_counts, mu_total, mu_incoherent,
     touching a grazing or exact-forward ray use thirty-two. Bounded batches
     avoid allocating an energy-by-energy-by-angle dense tensor.
     """
-    source = np.flatnonzero((incident_counts > 0) & (mu_incoherent > 0))
+    energy = np.frombuffer(energy_bytes)
+    source = np.frombuffer(source_bytes, dtype=np.intp)
     scattered_min = energy[source] / (
         1.0 + energy[source] / ELECTRON_REST_ENERGY_KEV * (1.0 - cos_min))
     lower_start = np.searchsorted(energy, np.maximum(scattered_min, energy[0]), side="right") - 1
@@ -272,9 +277,8 @@ def _adaptive_scatter_counts(energy, incident_counts, mu_total, mu_incoherent,
     starts = np.cumsum(interval_counts) - interval_counts
     lower_bin = (np.repeat(lower_start, interval_counts) + np.arange(interval_counts.sum())
                  - np.repeat(starts, interval_counts))
-    out_counts = np.zeros_like(energy)
     if lower_bin.size == 0:
-        return out_counts
+        return ()
 
     incident_energy = energy[source_for_interval]
     cos_left = np.maximum(cos_min, 1.0 - ELECTRON_REST_ENERGY_KEV * (
@@ -293,6 +297,7 @@ def _adaptive_scatter_counts(energy, incident_counts, mu_total, mu_incoherent,
             np.pi * CLASSICAL_ELECTRON_RADIUS_CM**2)
     else:
         normalization = _waller_hartree_normalizer(energy, atomic_number)
+    batches = []
     for order in (4, 16, 32):
         intervals = np.flatnonzero(orders == order)
         nodes, weights = _legendre_rule(order)
@@ -312,18 +317,32 @@ def _adaptive_scatter_counts(energy, incident_counts, mu_total, mu_incoherent,
                 np.asarray(attenuation_at_energy(outgoing.ravel()), dtype=float), outgoing.size).reshape(outgoing.shape)
             if np.any(~np.isfinite(mu_out)) or np.any(mu_out < 0):
                 raise ValueError("Outgoing attenuation must be finite and nonnegative.")
-            transfer = _depth_integral(mu_total[source_index, None], mu_out / cosine, mass_thickness)
             shape = ratio**2 * (ratio + 1.0 / ratio - 1.0 + cosine**2)
             if atomic_number is not None:
                 q = (incident / HC_KEV_ANGSTROM) * np.sqrt(np.maximum(0.0, (1.0 - cosine) / 2.0))
                 shape = shape * incoherent_scattering_function(atomic_number, q)
-            counts = (incident_counts[source_index, None] * mu_incoherent[source_index, None]
-                      * transfer * shape / normalization[source_index, None] * weights * half_span)
+            angular = shape / normalization[source_index, None] * weights * half_span
             fraction = (outgoing - energy[lower, None]) / (energy[lower + 1] - energy[lower])[:, None]
-            out_counts += np.bincount(lower, weights=np.sum(counts * (1.0 - fraction), axis=1),
-                                      minlength=energy.size)
-            out_counts += np.bincount(lower + 1, weights=np.sum(counts * fraction, axis=1),
-                                      minlength=energy.size)
+            batches.append((source_index, lower, mu_out / cosine, angular, fraction))
+    return tuple(batches)
+
+
+def _adaptive_scatter_counts(energy, incident_counts, mu_total, mu_incoherent,
+                             mass_thickness, cos_min, attenuation_at_energy,
+                             atomic_number=None):
+    """Integrate separately between output energy centers to resolve line shapes."""
+    source = np.flatnonzero((incident_counts > 0) & (mu_incoherent > 0))
+    out_counts = np.zeros_like(energy)
+    for source_index, lower, mu_out_oblique, angular, fraction in _adaptive_scatter_kernel(
+            energy.tobytes(), source.tobytes(), float(cos_min), attenuation_at_energy,
+            atomic_number):
+        transfer = _depth_integral(mu_total[source_index, None], mu_out_oblique, mass_thickness)
+        counts = ((incident_counts[source_index] * mu_incoherent[source_index])[:, None]
+                  * transfer * angular)
+        total = np.sum(counts, axis=1)
+        upper = np.sum(counts * fraction, axis=1)
+        out_counts += np.bincount(lower, weights=total - upper, minlength=energy.size)
+        out_counts += np.bincount(lower + 1, weights=upper, minlength=energy.size)
     return out_counts
 
 

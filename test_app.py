@@ -8,6 +8,8 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from app_settings import DEFAULTS, clean_setting, load_settings
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -30,6 +32,7 @@ class AppTests(unittest.TestCase):
 
     def start(self, filters):
         Path('.last_filters.json').write_text(json.dumps(filters))
+        Path('.app_settings.json').unlink(missing_ok=True)
         app = AppTest.from_file(str(ROOT / 'app.py'), default_timeout=120).run()
         self.check(app)
         return app
@@ -44,21 +47,86 @@ class AppTests(unittest.TestCase):
 
     def test_molybdenum_anode_uses_a_supported_voltage(self):
         app = self.start([])
-        self.widget(app.selectbox, 'Anode Material').select('Mo').run()
-        self.assertEqual(self.widget(app.number_input, 'Tube Voltage (kVp)').value, 50.0)
-        self.widget(app.button, '🚀 Calculate Spectrum').click().run()
+        app.selectbox(key='anode').select('Mo').run()
+        self.assertEqual(app.number_input(key='kvp').value, 50.0)
         self.check(app)
 
-    def test_optimizers_and_planner_accept_custom_filters(self):
+    def test_every_finder_and_planner_accept_saved_filters(self):
         app = self.start([{'material': 'cu', 'thickness': 0.035}, {'thickness': 1.0}])
         self.assertEqual(app.session_state.filters, [{'material': 'Cu', 'thickness': 0.035}])
-        self.widget(app.checkbox, 'Optimize Additional Layer on Current Filter Stack').check()
-        self.widget(app.number_input, 'Max Time Penalty (x)').set_value(10.0)
-        self.widget(app.button, '🚀 Run Filter Optimizer').click().run()
-        self.check(app)
-        self.widget(app.button, '🚀 Run Fluorescence Optimizer').click().run()
-        self.check(app)
+        app.checkbox(key='opt_add_layer').check()
+        app.number_input(key='opt_time_limit').set_value(10.0)
+        for key in ('run_contrast', 'run_fluor', 'run_harden'):
+            app.button(key=key).click().run()
+            self.check(app)
         self.assertIn('Frame time needed', [m.label for m in app.metric])
+        found = app.session_state.contrast_opt
+        gain = (found['best']['Dynamic_CNR'].iloc[0]
+                / found['sweep'].query('Thickness_mm == 0')['Dynamic_CNR'].iloc[0] - 1)
+        # Applying keeps the existing layer, swaps on a second choice, and can be undone.
+        applied = []
+        for index in (0, 1):
+            app.button(key=f'contrast_apply_{index}').click().run()
+            self.check(app)
+            self.assertEqual(len(app.session_state.filters), 2)
+            self.assertEqual(app.session_state.filters[0], {'material': 'Cu', 'thickness': 0.035})
+            if index == 0:
+                # The contrast tab must show about the gain that the finder promised.
+                shown = next(m.delta for m in app.metric if m.label == 'Contrast to noise, same brightness')
+                self.assertAlmostEqual(float(shown.rstrip('%')) / 100, gain, delta=0.05)
+            applied.append(app.session_state.filters[1])
+        self.assertNotEqual(applied[0], applied[1])
+        self.widget(app.button, 'Undo').click().run()
+        self.assertEqual(app.session_state.filters[1], applied[0])
+
+    def test_results_follow_the_filters_without_a_button(self):
+        app = self.start([])
+        before = app.session_state.current['metrics']['mean_kev']
+        self.widget(app.button, 'Pin to compare').click().run()
+        self.widget(app.button, 'Add layer').click().run()
+        app.number_input(key='thick_layer_0').set_value(1.0).run()
+        self.check(app)
+        self.assertGreater(app.session_state.current['metrics']['mean_kev'], before)
+        self.assertEqual(app.session_state.pinned['metrics']['mean_kev'], before)
+
+    def test_unknown_material_is_reported_and_recoverable(self):
+        Path('.last_filters.json').write_text(json.dumps([{'material': 'Xx', 'thickness': 1.0}]))
+        app = AppTest.from_file(str(ROOT / 'app.py'), default_timeout=120).run()
+        self.assertEqual([e.value for e in app.exception], [])
+        self.assertIn("'Xx' is not an element symbol", app.error[0].value)
+        app.selectbox(key='mat_sel_0').set_value('Al').run()
+        self.check(app)
+
+    def test_settings_survive_a_restart_and_hidden_widgets(self):
+        app = self.start([])
+        app.number_input(key='kvp').set_value(160.0).run()
+        app.selectbox(key='input_option').select('225_W_spekpy_output.csv').run()
+        self.check(app)
+        app.selectbox(key='input_option').select('Generate from tube settings').run()
+        self.assertEqual(app.number_input(key='kvp').value, 160.0)
+        restarted = AppTest.from_file(str(ROOT / 'app.py'), default_timeout=120).run()
+        self.check(restarted)
+        self.assertEqual(restarted.number_input(key='kvp').value, 160.0)
+        self.widget(restarted.button, 'Reset settings').click().run()
+        self.assertEqual(restarted.number_input(key='kvp').value, 220.0)
+
+
+class SettingsTests(unittest.TestCase):
+    def test_defaults_follow_their_own_rules(self):
+        for key, default in DEFAULTS.items():
+            self.assertEqual(clean_setting(key, default), default)
+
+    def test_bad_saved_values_fall_back_to_defaults(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'settings.json'
+            path.write_text(json.dumps({'kvp': 9999, 'anode': 'Cu', 'thick_a': 'x', 'opt_fog': 1,
+                                        'distance_mm': 800, 'unknown': 1}))
+            values = load_settings(path)
+            self.assertEqual(values, {**DEFAULTS, 'distance_mm': 800.0})
+            path.write_text('[]')
+            self.assertEqual(load_settings(path), DEFAULTS)
+            path.write_text('{broken')
+            self.assertEqual(load_settings(path), DEFAULTS)
 
 
 if __name__ == '__main__':

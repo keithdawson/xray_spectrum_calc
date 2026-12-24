@@ -5,6 +5,7 @@ __pycache__/
 # Per-user app state
 .last_filters.json
 .material_settings.json
+.app_settings.json
 
 # Regenerable caches and script outputs
 emission_opt_results_*.csv

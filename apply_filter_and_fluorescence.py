@@ -490,6 +490,27 @@ def process_single_layer(E_in, phi_in, material, thickness_mm, att_df, edpl_fold
     phi_total = phi_transmitted + phi_fluorescence + phi_scatter
     return phi_total, phi_fluorescence, phi_scatter, transmission_factor
 
+def propagate_stack(energies, photons, filter_stack, att_df, edpl_folder, geom_params, on_layer=None):
+    """Send a spectrum through filter layers, source side first.
+
+    Returns (total, fluorescence, scatter) photon densities leaving the stack.
+    The two secondary components are included in the total. ``on_layer`` is
+    called with each layer and the total leaving it.
+    """
+    total = np.asarray(photons, dtype=float)
+    fluorescence = np.zeros_like(total)
+    scatter = np.zeros_like(total)
+    for layer in filter_stack:
+        layer_geom = {'beam_angle_deg': resolve_acceptance_angle_deg(geom_params, layer)}
+        total, new_fluorescence, new_scatter, transmission = process_single_layer(
+            energies, total, layer['material'], float(layer['thickness']), att_df, edpl_folder, layer_geom)
+        fluorescence = fluorescence * transmission + new_fluorescence
+        scatter = scatter * transmission + new_scatter
+        if on_layer is not None:
+            on_layer(layer, total)
+    return total, fluorescence, scatter
+
+
 def run_stack(spectrum_csv, filter_stack, att_file, edpl_folder, geom_params, out_path, save_fluorescence=False):
     """
     Processes a spectrum through a stack of filters.
@@ -526,10 +547,6 @@ def run_stack(spectrum_csv, filter_stack, att_file, edpl_folder, geom_params, ou
     E = df['Energy_KeV'].values
     Phi = df['Photons_per_s'].values
     
-    # Track accumulated fluorescence and scatter if requested
-    Phi_fluoro_accum = np.zeros_like(Phi) if save_fluorescence else None
-    Phi_scatter_accum = np.zeros_like(Phi) if save_fluorescence else None
-    
     try:
         att_df = pd.read_csv(att_file)
     except FileNotFoundError:
@@ -542,22 +559,11 @@ def run_stack(spectrum_csv, filter_stack, att_file, edpl_folder, geom_params, ou
     dE = energy_bin_widths(E)
     print(f"Initial Photon Count: {np.sum(Phi * dE):.2e}")
 
-    for f in filter_stack:
-        mat = f['material']
-        thick = float(f['thickness'])
-        layer_geom = {'beam_angle_deg': resolve_acceptance_angle_deg(geom_params, f)}
-        
-        print(f"Applying filter: {mat} ({thick} mm)...")
-        Phi, Phi_new_fluoro, Phi_new_scatter, trans_factor = process_single_layer(
-            E, Phi, mat, thick, att_df, edpl_folder, layer_geom
-        )
+    def report(layer, photons):
+        print(f"  > Photon Count after {layer['material']} ({float(layer['thickness'])} mm): {np.sum(photons * dE):.2e}")
 
-        if save_fluorescence:
-            # Attenuate existing secondary components and add new ones
-            Phi_fluoro_accum = Phi_fluoro_accum * trans_factor + Phi_new_fluoro
-            Phi_scatter_accum = Phi_scatter_accum * trans_factor + Phi_new_scatter
-        
-        print(f"  > Photon Count after {mat}: {np.sum(Phi * dE):.2e}")
+    Phi, Phi_fluoro_accum, Phi_scatter_accum = propagate_stack(
+        E, Phi, filter_stack, att_df, edpl_folder, geom_params, on_layer=report)
 
     # Output
     out_df = pd.DataFrame({'Energy_KeV': E, 'Photons_per_s': Phi, 'Normalization': normalization})
