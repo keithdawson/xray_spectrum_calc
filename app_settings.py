@@ -21,7 +21,7 @@ SETTINGS = {
     'anode': ('W', list(ANODE_KVP_RANGE)),
     'kvp': (220.0, (20.0, 300.0)),
     'current_ua': (1000.0, (1.0, INF)),
-    'distance_mm': (1000.0, (1.0, INF)),
+    'distance_mm': (200.0, (1.0, INF)),
     'anode_angle': (22.0, (5.0, 30.0)),
     'tube_window': ('Aluminum (1mm)', TUBE_WINDOWS),
     'bin_kev': (0.1, BIN_WIDTHS),
@@ -32,11 +32,13 @@ SETTINGS = {
     'thick_b': (0.035, (0.0, INF)),
     'scint_mat': ('Gadox', SCINTILLATORS),
     'scint_thick': (0.14, (0.0, INF)),
-    # Stray-radiation cone
-    'use_geometry': (False, None),
+    # Beam and distances, which set the stray-radiation cone
+    'source_to_det_mm': (900.0, (2.0, INF)),
+    'source_to_filter_mm': (3.0, (0.1, INF)),
+    'beam_width_mm': (250.0, (1.0, INF)),
+    'det_width_mm': (250.0, (1.0, INF)),
+    'manual_cone': (False, None),
     'cone_deg': (30.0, (1.0, 180.0)),
-    'filter_to_det_mm': (500.0, (1.0, INF)),
-    'det_aperture_mm': (200.0, (0.1, INF)),
     # Contrast tab and contrast optimizer
     'contrast_through_board': (True, None),
     'opt_board_mat': ('FR4', CT_MATERIALS),

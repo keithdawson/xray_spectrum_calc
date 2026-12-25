@@ -89,6 +89,43 @@ class AppTests(unittest.TestCase):
         self.assertGreater(app.session_state.current['metrics']['mean_kev'], before)
         self.assertEqual(app.session_state.pinned['metrics']['mean_kev'], before)
 
+    def test_warnings_point_to_less_stray_radiation(self):
+        def stray():
+            shown = next(m.value for m in app.metric if m.label == 'Stray signal at detector')
+            return float(shown.rstrip('%'))
+
+        app = self.start([{'material': m, 'thickness': t} for m, t in (('Al', 1.0), ('Cu', 0.5), ('Sn', 0.5))])
+        self.assertEqual(len(app.warning), 1)
+        self.assertIn('Filter order', app.warning[0].value)
+        before = stray()
+        self.widget(app.button, 'Reorder filters').click().run()
+        self.check(app)
+        self.assertEqual([f['material'] for f in app.session_state.filters], ['Sn', 'Cu', 'Al'])
+        self.assertLess(stray(), 0.95 * before)
+        self.assertLess(before, 3.0)
+        self.assertEqual(len(app.warning), 0)
+
+        limited = stray()
+        app.number_input(key='beam_width_mm').set_value(500.0).run()
+        self.check(app)
+        self.assertGreater(stray(), 1.5 * limited)
+        self.assertIn('Beam width', app.warning[0].value)
+        self.assertIn(f'to {limited:.2f}%', app.warning[0].value)
+        app.number_input(key='source_to_filter_mm').set_value(850.0).run()
+        self.assertIn('Filter position', app.warning[-1].value)
+        # A detector moved in front of the filter must not break the page.
+        app.number_input(key='source_to_det_mm').set_value(150.0).run()
+        self.check(app)
+        self.assertEqual(app.number_input(key='source_to_filter_mm').value, 149.0)
+        app.checkbox(key='manual_cone').check().run()
+        self.check(app)
+        self.assertEqual(len(app.warning), 0)
+
+    def test_order_of_copper_and_aluminum_is_not_flagged(self):
+        # Simulated stray signal is the same either way.
+        app = self.start([{'material': 'Al', 'thickness': 1.0}, {'material': 'Cu', 'thickness': 0.5}])
+        self.assertEqual(len(app.warning), 0)
+
     def test_unknown_material_is_reported_and_recoverable(self):
         Path('.last_filters.json').write_text(json.dumps([{'material': 'Xx', 'thickness': 1.0}]))
         app = AppTest.from_file(str(ROOT / 'app.py'), default_timeout=120).run()

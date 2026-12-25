@@ -184,7 +184,8 @@ tried, and its thickness moves by at most 0.04 mm.
 from the filter to a flat panel and writes `monte_carlo/scatter_study.csv`. The
 setup is a point source at 220 kVp, a 250 mm square panel at 900 mm, a 0.14 mm Gadox
 screen and a beam limited to the panel. Percentages are stray signal over direct
-signal. The scanned object's own scatter is not included.
+signal, averaged over the lit part of the panel. The scanned object's own
+scatter is not included.
 
 | Filter | At the tube (50 mm) | At the detector (850 mm) |
 |---|---:|---:|
@@ -207,9 +208,30 @@ signal. The scanned object's own scatter is not included.
   behind 20 mm. A filter there also absorbs some of the object's scatter, which is
   not simulated.
 
-The app's cone, set from the filter distance and panel width, gives the total within
-12% whenever the beam is limited to the panel. It does not cover wider beams. A model of the exact panel shape was tried and was no
-better overall, so the app keeps the cone.
+**In the app.** The cone is set from the filter-to-detector distance and the beam
+width at the detector. Each pixel sees stray photons from the whole lit part of the
+filter, so the beam width matters and the panel width does not. This gives the total
+within 12% when the beam is no wider than the panel. For wider beams it is up to 24%
+low, because the cone is round and leaves out the corners of a square beam. A model
+of the exact panel shape was tried and was no better overall.
+
+| Cu 0.5 mm | Geant4 | App |
+|---|---:|---:|
+| 50 mm from source, beam 150 mm | 0.52% | 0.48% |
+| 50 mm, beam 250 mm | 0.93% | 0.94% |
+| 50 mm, beam 375 mm | 1.57% | 1.43% |
+| 50 mm, beam 500 mm | 2.08% | 1.83% |
+| 50 mm, beam 1000 mm | 3.61% | 3.00% |
+| 850 mm, beam 500 mm | 7.19% | 5.44% |
+| 3 mm, beam 250 mm | 0.88% | 0.88% |
+
+The app also gives the width of the smallest part that hides the whole lit filter
+from the detector. For a square beam of width `W` at the detector, and the filter,
+part and detector at `a < s < D` from a point source, it is
+`sqrt(2) W a (D - s) / (D (D - a))`: 0.9 mm for a filter at 3 mm, 3.1 mm at 10 mm,
+6.2 mm at 20 mm and 16 mm at 50 mm. In the simulation, less than 2% of the stray
+signal remains behind parts wider than this. It applies near the middle of the
+image. The focal spot size is ignored.
 
 ## Scatter from the scanned part
 
@@ -240,7 +262,8 @@ direct signal there:
 
 Geant4's PENELOPE models give the same picture. Uncertainty is 4–12% for most
 solder-block values, but 20% or more for board scatter edge-on and for the
-filter at 10 mm edge-on. The app does not model any of this.
+filter at 10 mm edge-on. The app does not model
+scatter from the part.
 
 ## Validation and recommended next work
 

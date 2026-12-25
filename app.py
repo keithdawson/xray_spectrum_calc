@@ -20,6 +20,7 @@ from apply_filter_and_fluorescence import (
     acceptance_cone_from_geometry,
     normalize_material,
     propagate_stack,
+    stray_blocking_width_mm,
 )
 from bundled_data import DEFAULT_SPECTRA
 from ct_materials import CT_MATERIALS, SCINTILLATORS
@@ -38,6 +39,8 @@ KEV_TO_JOULE = 1.60218e-16
 BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN, VIOLET, RED = SERIES_COLORS = [
     '#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
 GRAY = '#8a8a8a'
+# Smallest relative drop in stray radiation worth suggesting a new filter order for.
+WORTHWHILE_CUT = 0.03
 # More curves than this are unreadable; the tables always list every material.
 MAX_CURVES = 5
 
@@ -138,6 +141,11 @@ def add_layer():
 
 def remove_layer(index):
     set_filters(state.filters[:index] + state.filters[index + 1:])
+
+
+def heaviest_first(filters):
+    """Order layers so that each one's fluorescence can be absorbed by those after it."""
+    return sorted(filters, key=lambda f: -SYM_TO_Z.get(f['material'], 0))
 
 
 def move_layer(index, step):
@@ -244,6 +252,28 @@ def summarize(energies, total, fluorescence, scatter, input_photons):
         'fluorescence_share': fluorescence_energy / energy_out if energy_out > 0 else 0.0,
         'scatter_share': scatter_energy / energy_out if energy_out > 0 else 0.0,
     }
+
+
+def stray_signal(energies, total, stray, scint_mat, scint_thick):
+    """Detector signal from filter stray radiation over the direct signal, in the open beam."""
+    weights = ct_physics.detector_response(energies, scint_mat, scint_thick)[1] * energy_bin_widths(energies)
+    direct = float(np.dot(total - stray, weights))
+    return float(np.dot(stray, weights)) / direct if direct > 0 else 0.0
+
+
+def result_stray_signal(result):
+    return stray_signal(result['energies'], result['total'], result['fluorescence'] + result['scatter'],
+                        state.scint_mat, state.scint_thick)
+
+
+@st.cache_data(max_entries=256, show_spinner=False)
+def alternative_stray_signal(source_key, filters, cone_deg, distance_mm, scint_mat, scint_thick, _source):
+    """Stray signal for a setup other than the current one."""
+    energies, photons = _source['energies'], _source['photons']
+    total, fluorescence, scatter = propagate_stack(
+        energies, photons, filters + [{'material': 'Air', 'thickness': distance_mm}],
+        ct_physics._attenuation_table(), EDPL_FOLDER, {'beam_angle_deg': cone_deg})
+    return stray_signal(energies, total, fluorescence + scatter, scint_mat, scint_thick)
 
 
 def update_result(source, filters, cone_deg, distance_mm):
@@ -431,18 +461,31 @@ def sample_section():
     c2.number_input('Scintillator (mm)', 0.0, step=0.01, format='%.3f', key='scint_thick')
 
 
-def cone_section():
+def geometry_section():
     """Return the full acceptance angle for fluorescence and scatter, in degrees."""
+    st.subheader('4. Beam and distances')
+    c1, c2 = st.columns(2)
+    c1.number_input('Source to detector (mm)', 2.0, step=10.0, format='%g', key='source_to_det_mm')
+    farthest = state.source_to_det_mm - 1.0
+    state.source_to_filter_mm = min(state.source_to_filter_mm, farthest)
+    c2.number_input('Source to filter (mm)', 0.1, farthest, step=1.0, format='%g', key='source_to_filter_mm',
+                    help='Measured from the focal spot. If you measure from the tube window, add the distance '
+                         'from the focal spot to the window.')
+    c1.number_input('Beam width (mm)', 1.0, step=10.0, format='%g', key='beam_width_mm',
+                    help='At the detector, as set by the collimator. A beam wider than the detector lights more of the filter and '
+                         'adds stray radiation without adding useful signal.')
+    c2.number_input('Detector width (mm)', 1.0, step=10.0, format='%g', key='det_width_mm')
     with st.expander('Stray radiation angle'):
         st.caption('Filters also emit fluorescence and scatter in all directions. Only the part inside this '
                    'cone is counted as reaching the detector.')
-        if st.checkbox('Work it out from the detector size', key='use_geometry'):
-            st.number_input('Filter to detector (mm)', 1.0, step=10.0, format='%g', key='filter_to_det_mm')
-            st.number_input('Detector width (mm)', 0.1, step=10.0, format='%g', key='det_aperture_mm')
-            cone = acceptance_cone_from_geometry(state.filter_to_det_mm, state.det_aperture_mm)
-            st.write(f'Full cone angle: **{cone:.1f}°**')
-            return float(cone)
-        return st.slider('Full cone angle (deg)', 1.0, 180.0, step=1.0, key='cone_deg')
+        if st.checkbox('Set the angle by hand', key='manual_cone',
+                       help='Ignores the beam width and the filter and detector distances above.'):
+            return st.slider('Full cone angle (deg)', 1.0, 180.0, step=1.0, key='cone_deg')
+        # Each pixel sees stray radiation from the whole lit part of the filter, so
+        # the beam sets the angle, not the detector.
+        cone = acceptance_cone_from_geometry(state.source_to_det_mm - state.source_to_filter_mm, state.beam_width_mm)
+        st.write(f'Full cone angle, from the beam width and distances: **{cone:.1f}°**')
+        return cone
 
 
 # --- Results ---------------------------------------------------------------
@@ -471,6 +514,53 @@ def comparison_bar(result):
         else:
             text.caption(f"Changes are from the pinned result: {state.pinned['label']}")
     return reference
+
+
+def setup_warnings(source, result, cone_deg):
+    """Point out setup changes that lower stray radiation without dimming the beam."""
+    now = result_stray_signal(result)
+    if now <= 0:
+        return
+
+    def signal_with(filters, cone):
+        return alternative_stray_signal(source['key'], filters, cone, state.distance_mm,
+                                        state.scint_mat, state.scint_thick, source)
+
+    ordered = heaviest_first(state.filters)
+    if ordered != state.filters:
+        better = signal_with(ordered, cone_deg)
+        if better < now * (1 - WORTHWHILE_CUT):
+            text, action = st.columns([4, 1.2], vertical_alignment='center')
+            text.warning(f'**Filter order:** {describe_stack(ordered)} would cut stray signal from {now:.2%} to '
+                         f'{better:.2%} of the direct signal. Heavier metals belong nearer the source, so the lighter '
+                         'ones absorb their fluorescence.')
+            action.button('Reorder filters', icon=':material/swap_vert:', on_click=set_filters, args=(ordered,),
+                          width='stretch')
+    if state.manual_cone:
+        return
+    if state.beam_width_mm > state.det_width_mm:
+        cone = acceptance_cone_from_geometry(state.source_to_det_mm - state.source_to_filter_mm, state.det_width_mm)
+        better = signal_with(state.filters, cone)
+        st.warning(f'**Beam width:** the beam is wider than the detector. Limiting it to {state.det_width_mm:g} mm '
+                   f'would cut stray signal from {now:.2%} to {better:.2%} of the direct signal.')
+    if state.source_to_filter_mm >= state.distance_mm:
+        st.warning('**Filter position:** the filter is behind the board. In simulations this added far more stray '
+                   'radiation than it removed, so keep the filter at the tube.')
+
+
+def shadow_note():
+    """Say how wide a dense part must be to keep filter stray out of its shadow."""
+    if state.manual_cone:
+        return
+    if state.distance_mm >= state.source_to_det_mm:
+        st.info(f"'Source to board' ({state.distance_mm:g} mm) must be shorter than 'Source to detector' "
+                f'({state.source_to_det_mm:g} mm) to work out which parts block stray radiation.')
+        return
+    width = stray_blocking_width_mm(state.source_to_filter_mm, state.distance_mm, state.source_to_det_mm,
+                                    state.beam_width_mm)
+    st.caption(f'**Behind dense parts:** parts wider than about {width:.2g} mm also block the stray radiation from '
+               'the filters. Behind smaller ones some of it gets through and lowers contrast. A filter closer to '
+               'the source makes this size smaller. Scatter from the board is not included.')
 
 
 def units(result):
@@ -507,14 +597,20 @@ def spectrum_tab(result, reference):
                                         before['fluorescence_share'] + before['scatter_share']) if before else None,
                    delta_color='inverse',
                    help='Fluorescence and scatter from the filters, inside the stray radiation angle, as a share '
-                        'of all beam energy at the board.')
+                        f'of all beam energy at the board: {show_energy(stray)}{per_area}.')
     cols[1].metric('Fluorescence', f"{metrics['fluorescence_share']:.3%}", delta=change('fluorescence_share'),
                    delta_color='inverse', help=f"{show_energy(metrics['fluorescence'])}{per_area} at the board.")
     cols[2].metric('Scatter', f"{metrics['scatter_share']:.3%}", delta=change('scatter_share'),
                    delta_color='inverse', help=f"{show_energy(metrics['scatter'])}{per_area} at the board (Compton and Rayleigh).")
-    cols[3].metric('Stray power' + per_area, show_energy(stray),
-                   delta=percent_change(stray, before['fluorescence'] + before['scatter']) if before else None,
-                   delta_color='inverse')
+    signal = result_stray_signal(result)
+    cols[3].metric('Stray signal at detector', f'{signal:.2%}',
+                   delta=percent_change(signal, result_stray_signal(reference)) if before else None,
+                   delta_color='inverse',
+                   help='Detector signal from filter fluorescence and scatter, compared with the direct signal where '
+                        'nothing blocks the beam. The scintillator stops soft fluorescence well, so this can be '
+                        'larger than the share of beam energy.')
+    if stray > 0:
+        shadow_note()
 
     c1, c2, c3 = st.columns(3, vertical_alignment='bottom')
     show_stray = c1.checkbox('Show fluorescence and scatter', value=True, key='show_stray')
@@ -946,7 +1042,7 @@ with st.sidebar:
     source = source_section()
     stack_valid = filter_section()
     sample_section()
-    cone_angle = cone_section()
+    cone_angle = geometry_section()
     st.markdown(diagram(state.distance_mm), unsafe_allow_html=True)
     st.button('Reset settings', on_click=reset_settings, icon=':material/restart_alt:',
               help='Puts every setting back to its starting value. Filters and materials are kept.')
@@ -968,6 +1064,7 @@ else:
 
 if result is not None:
     reference = comparison_bar(result)
+    setup_warnings(source, result, cone_angle)
     spectrum, contrast, finder, planner = st.tabs(
         ['Spectrum', 'Contrast', 'Find a filter', 'Plan an exposure'])
     with spectrum:
