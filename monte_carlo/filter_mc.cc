@@ -2,6 +2,7 @@
 // Usage: filter_mc CONFIG OUTPUT THREADS SEED
 // CONFIG lines: physics livermore|penelope|option4 / events N / spectrum FILE /
 //   layer Z A DENSITY THICKNESS_MM / detector SRC_TO_STACK_MM SRC_TO_DET_MM WIDTH_MM
+//   photons FILE  (float32 x y dirx diry dirz E_keV category of every stray photon leaving forward)
 //   (1000 independent photons share each Geant4 event, to avoid reseeding costs)
 //   xs Z A DENSITY  (print cross sections instead of transporting)
 #include "G4RunManagerFactory.hh"
@@ -34,6 +35,8 @@
 #include "G4Event.hh"
 #include "Randomize.hh"
 #include <algorithm>
+#include <cstdio>
+#include <mutex>
 #include <fstream>
 #include <sstream>
 #include <vector>
@@ -42,7 +45,7 @@ struct Layer { int z; double a, rho, t; };
 struct Config {
   std::string physics = "livermore"; long events = 1000000;
   std::vector<double> energy, cdf; double halfBin = 0;
-  std::vector<Layer> layers, xs; bool electrons = false; double src = 0, det = 0, width = 0;
+  std::vector<Layer> layers, xs; bool electrons = false; std::string photons; double src = 0, det = 0, width = 0;
 } cfg;
 
 enum Category { PRIMARY, COMPTON1, RAYLEIGH1, MULTIPLE, FLUOR, BREMS, NCAT };
@@ -111,6 +114,9 @@ public:
 };
 class RunAct : public G4UserRunAction { G4Run* GenerateRun() override { return new Tally; } };
 
+std::FILE* photonFile = nullptr;
+std::mutex photonMutex;
+
 class Step : public G4UserSteppingAction {
   Track* t;
 public:
@@ -129,16 +135,23 @@ public:
     if (post->GetPhysicalVolume()->GetName() != "World") return;
     tr->SetTrackStatus(fStopAndKill);
     auto d = post->GetMomentumDirection();
-    if (cfg.det > 0) {
-      if (d.z() <= 0) return;
-      auto p = post->GetPosition(); double l = (cfg.det - cfg.src) - p.z() / mm;
-      if (std::abs(p.x() + d.x() / d.z() * l) > cfg.width / 2 || std::abs(p.y() + d.y() / d.z() * l) > cfg.width / 2) return;
-    }
     int cat;
     if (tr->GetParentID() == 0) {
       int c = t->h.compton, r = t->h.rayleigh;
       cat = c + r == 0 ? PRIMARY : c + r > 1 ? MULTIPLE : c ? COMPTON1 : RAYLEIGH1;
     } else cat = tr->GetCreatorProcess()->GetProcessName() == "eBrem" ? BREMS : FLUOR;
+    if (photonFile && cat != PRIMARY && d.z() > 0) {
+      auto x = post->GetPosition();
+      float record[7] = {float(x.x() / mm), float(x.y() / mm), float(d.x()), float(d.y()), float(d.z()),
+                         float(post->GetKineticEnergy() / keV), float(cat)};
+      std::lock_guard<std::mutex> lock(photonMutex);
+      std::fwrite(record, sizeof(float), 7, photonFile);
+    }
+    if (cfg.det > 0) {
+      if (d.z() <= 0) return;
+      auto p = post->GetPosition(); double l = (cfg.det - cfg.src) - p.z() / mm;
+      if (std::abs(p.x() + d.x() / d.z() * l) > cfg.width / 2 || std::abs(p.y() + d.y() / d.z() * l) > cfg.width / 2) return;
+    }
     int a = std::min(NA - 1, int(std::acos(std::clamp(d.z(), -1., 1.)) / deg));
     int e = std::min(NE - 1, int(post->GetKineticEnergy() / keV / DE));
     static_cast<Tally*>(G4RunManager::GetRunManager()->GetNonConstCurrentRun())->n[(cat * NA + a) * NE + e] += 1;
@@ -168,6 +181,7 @@ int main(int argc, char** argv) {
     else if (k == "events") s >> cfg.events;
     else if (k == "layer" ) { Layer l; s >> l.z >> l.a >> l.rho >> l.t; cfg.layers.push_back(l); }
     else if (k == "xs") { Layer l; s >> l.z >> l.a >> l.rho; l.t = 1; cfg.xs.push_back(l); }
+    else if (k == "photons") s >> cfg.photons;
     else if (k == "detector") s >> cfg.src >> cfg.det >> cfg.width;
     else if (k == "spectrum") {
       std::string f; s >> f; std::ifstream sp(f); double e, n, sum = 0;
@@ -207,7 +221,9 @@ int main(int argc, char** argv) {
       out << '\n';
     }
   } else {
+    if (!cfg.photons.empty()) photonFile = std::fopen(cfg.photons.c_str(), "wb");
     rm->BeamOn(cfg.events / 1000);
+    if (photonFile) std::fclose(photonFile);
     auto run = static_cast<const Tally*>(rm->GetCurrentRun());
     out << "category angle_deg E_keV count\n";
     for (int c = 0; c < NCAT; ++c) for (int a = 0; a < NA; ++a) for (int e = 0; e < NE; ++e) {

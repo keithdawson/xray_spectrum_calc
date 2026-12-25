@@ -10,6 +10,8 @@ spectrum, foil densities and atomic masses with the app.
   slowing down in the foil are off by default (`electrons 1` enables them).
 - `run_reference.py`: runs every case and writes `geant4_reference.csv`.
 - `geant4_reference.csv`: results read by `test_monte_carlo_reference.py`.
+- `scatter_study.py`: where filter scatter lands on a flat panel, by filter,
+  filter position and part size. Writes `scatter_study.csv`.
 
 Rebuilding is only needed to add cases. The app and the tests do not need Geant4.
 

@@ -178,6 +178,39 @@ At 220 kVp the contrast optimizer's best thicknesses do not change. The
 fluorescence optimizer's first-choice material is the same in all six cases
 tried, and its thickness moves by at most 0.04 mm.
 
+## Filter scatter at the detector
+
+`monte_carlo/scatter_study.py` follows stray photons (scatter and fluorescence)
+from the filter to a flat panel and writes `monte_carlo/scatter_study.csv`. The
+setup is a point source at 220 kVp, a 250 mm square panel at 900 mm, a 0.14 mm Gadox
+screen and a beam limited to the panel. Percentages are stray signal over direct
+signal. The scanned object's own scatter is not included.
+
+| Filter | At the tube (50 mm) | At the detector (850 mm) |
+|---|---:|---:|
+| Cu 0.5 mm | 0.9% | 5.6% |
+| Cu 1 mm | 1.7% | 10.1% |
+| Sn 0.25 mm | 1.0% | 14.6% |
+| W 0.1 mm | 1.2% | 13.8% |
+
+- At the tube, coherent scatter makes up 60–95% of the stray signal. At the
+  detector, fluorescence dominates for tin and tungsten.
+- It is not flat. The center of the panel gets 1.3–1.8 times the corner's share
+  with the filter at the tube, and 1.8–2.3 times with it at the detector.
+- Putting tin last instead of first (Al 1, Cu 0.5, Sn 0.5 mm) raises stray signal
+  from 1.9% to 2.2%, because nothing after it absorbs its fluorescence. The order of
+  Cu and Al makes no difference.
+- A beam twice as wide as the panel raises stray signal from 0.9% to 2.1%.
+- Behind a fully blocking 2 mm part, 200 mm from the source, over 90% of the stray
+  signal remains with the filter at the tube. Behind 10 mm 23–32% remains, and
+  behind 20 mm almost none. With the filter at the detector, 33–47% of it remains
+  behind 20 mm. A filter there also absorbs some of the object's scatter, which is
+  not simulated.
+
+The app's cone, set from the filter distance and panel width, gives the total within
+12% whenever the beam is limited to the panel. It does not cover wider beams. A model of the exact panel shape was tried and was no
+better overall, so the app keeps the cone.
+
 ## Validation and recommended next work
 
 The automated suite covers analytic slab integrals, photon/energy conservation,
