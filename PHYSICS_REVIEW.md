@@ -211,6 +211,37 @@ The app's cone, set from the filter distance and panel width, gives the total wi
 12% whenever the beam is limited to the panel. It does not cover wider beams. A model of the exact panel shape was tried and was no
 better overall, so the app keeps the cone.
 
+## Scatter from the scanned part
+
+`monte_carlo/part_study.py` adds a circuit board to the same setup and writes
+`monte_carlo/part_study.csv`. The board is 50 mm of FR4 with copper layers, 0.5 mm
+solder balls, a 5 x 5 x 2 mm solder block and a 10 x 10 x 3 mm copper block. It sits
+200 mm from the source, flat or edge-on, or flat at 600 mm. Direct signal is
+ray-traced and agrees with simulated direct counts. Air, the stage and the detector
+housing are not included. Values are for the solder block, as a percentage of the
+direct signal there:
+
+| Filter | Board scatter, flat | Filter haze, flat | Board scatter, edge-on | Filter haze, edge-on |
+|---|---:|---:|---:|---:|
+| Cu 0.5 mm, 10 mm from source | 20% | 1% | 32% | 21% |
+| Cu 0.5 mm, 50 mm from source | 20% | 24% | 33% | 367% |
+| Cu 1 mm, 50 mm from source | 13% | 33% | 35% | 429% |
+| Cu 0.5 mm at 50 mm + Cu 0.5 mm at 850 mm | 11% | 145% | 24% | 1,679% |
+
+- **Board scatter is small here**: 0.03–0.5% of the open-field direct signal in
+  every case, because the panel is far away. Only dense spots notice it.
+- **A filter at the detector is worse.** It removes little board scatter and adds
+  far more of its own. Compared with the same copper at the tube, contrast of a
+  0.1 mm detail in the solder block drops from 6.7% to 3.8%. Mounting it 5 mm from the
+  panel, or using 0.25 mm Sn, also loses to the same metal at the tube there.
+- **A filter close to the source is better.** Its haze then starts from a small
+  spot, so a dense part casts a cleaner shadow. The gain is for parts of a few
+  millimetres. Behind 0.5 mm balls the haze is unchanged at about 3.5%.
+
+Geant4's PENELOPE models give the same picture. Uncertainty is 4–12% for most
+solder-block values, but 20% or more for board scatter edge-on and for the
+filter at 10 mm edge-on. The app does not model any of this.
+
 ## Validation and recommended next work
 
 The automated suite covers analytic slab integrals, photon/energy conservation,

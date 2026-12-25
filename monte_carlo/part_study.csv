@@ -1,0 +1,151 @@
+physics,view,filters,spot,direct,tube_filter_stray,part_scatter,detector_filter_stray,stray_photons,variance,detail_signal
+livermore,flat,Cu 0.5 at tube,open field,9.61028e-05,6.66942e-07,2.81179e-07,0,1605,0.00444404,
+livermore,flat,Cu 0.5 at tube,bare board,7.95878e-05,7.85142e-07,3.75431e-07,0,1333,0.00385917,2.87735e-07
+livermore,flat,Cu 0.5 at tube,solder ball,2.03944e-05,7.47756e-07,4.56927e-07,0,3126,0.0013853,3.86491e-06
+livermore,flat,Cu 0.5 at tube,solder block,2.18798e-06,5.34379e-07,4.35389e-07,0,548,0.000248645,2.19517e-07
+livermore,flat,Cu 0.5 at tube,copper block,1.47879e-05,2.74715e-07,4.41518e-07,0,1241,0.0011185,5.44955e-07
+livermore,flat,Cu 0.5 at detector,open field,9.61028e-05,0,2.8978e-07,3.59617e-06,5866,0.0045651,
+livermore,flat,Cu 0.5 at detector,bare board,7.95878e-05,0,3.73989e-07,4.62762e-06,5129,0.00401911,2.87735e-07
+livermore,flat,Cu 0.5 at detector,solder ball,2.03944e-05,0,4.3671e-07,4.68352e-06,11659,0.0015507,3.86491e-06
+livermore,flat,Cu 0.5 at detector,solder block,2.18798e-06,0,4.03717e-07,3.72366e-06,2012,0.000384532,2.19517e-07
+livermore,flat,Cu 0.5 at detector,copper block,1.47879e-05,0,4.56115e-07,3.0929e-06,5078,0.00124317,5.44955e-07
+livermore,flat,Cu 0.5 at tube + Cu 0.5 at detector,open field,6.08201e-05,3.99848e-07,1.62604e-07,2.16773e-06,4228,0.00329681,
+livermore,flat,Cu 0.5 at tube + Cu 0.5 at detector,bare board,5.24966e-05,4.36441e-07,2.20772e-07,3.03729e-06,3842,0.00300389,1.77031e-07
+livermore,flat,Cu 0.5 at tube + Cu 0.5 at detector,solder ball,1.60271e-05,4.49495e-07,2.59924e-07,2.9977e-06,8646,0.00128955,2.79927e-06
+livermore,flat,Cu 0.5 at tube + Cu 0.5 at detector,solder block,1.94732e-06,3.39528e-07,2.15522e-07,2.49101e-06,1512,0.00033269,1.90238e-07
+livermore,flat,Cu 0.5 at tube + Cu 0.5 at detector,copper block,1.23159e-05,1.86319e-07,3.10797e-07,2.09731e-06,3777,0.00106414,4.2413e-07
+livermore,flat,Cu 0.5 at tube + Cu 0.5 on detector,open field,6.08201e-05,3.65902e-07,1.7901e-07,3.8112e-06,6397,0.00337124,
+livermore,flat,Cu 0.5 at tube + Cu 0.5 on detector,bare board,5.24966e-05,4.80325e-07,2.65887e-07,3.77685e-06,4332,0.00305268,1.77031e-07
+livermore,flat,Cu 0.5 at tube + Cu 0.5 on detector,solder ball,1.60271e-05,4.56297e-07,2.77255e-07,3.55375e-06,9086,0.00132434,2.79927e-06
+livermore,flat,Cu 0.5 at tube + Cu 0.5 on detector,solder block,1.94732e-06,3.22338e-07,2.7283e-07,9.34531e-07,624,0.000268369,1.90238e-07
+livermore,flat,Cu 0.5 at tube + Cu 0.5 on detector,copper block,1.23159e-05,1.86333e-07,3.07875e-07,1.09583e-06,2146,0.00102759,4.2413e-07
+livermore,flat,Cu 1 at tube,open field,6.08201e-05,7.61398e-07,1.86285e-07,0,1640,0.00321312,
+livermore,flat,Cu 1 at tube,bare board,5.24966e-05,9.2256e-07,2.25162e-07,0,1331,0.00288261,1.77031e-07
+livermore,flat,Cu 1 at tube,solder ball,1.60271e-05,9.16982e-07,2.94282e-07,0,3204,0.00117202,2.79927e-06
+livermore,flat,Cu 1 at tube,solder block,1.94732e-06,6.4176e-07,2.48275e-07,0,514,0.000228505,1.90238e-07
+livermore,flat,Cu 1 at tube,copper block,1.23159e-05,3.84158e-07,2.78936e-07,0,1179,0.000966968,4.2413e-07
+livermore,flat,Cu 0.5 at tube + Sn 0.25 at detector,open field,4.90311e-05,2.85441e-07,1.45677e-07,3.05981e-06,4650,0.00289003,
+livermore,flat,Cu 0.5 at tube + Sn 0.25 at detector,bare board,4.30551e-05,3.44856e-07,1.98995e-07,4.59558e-06,4504,0.00267233,1.40144e-07
+livermore,flat,Cu 0.5 at tube + Sn 0.25 at detector,solder ball,1.44538e-05,3.38895e-07,2.19906e-07,4.9342e-06,10674,0.00122732,2.38951e-06
+livermore,flat,Cu 0.5 at tube + Sn 0.25 at detector,solder block,1.90538e-06,2.51509e-07,2.11024e-07,4.39232e-06,1998,0.000335819,1.82647e-07
+livermore,flat,Cu 0.5 at tube + Sn 0.25 at detector,copper block,1.14935e-05,1.41543e-07,2.56404e-07,3.82108e-06,5114,0.00102688,3.77996e-07
+livermore,flat,Sn 0.25 + Cu 0.5 at tube,open field,4.90311e-05,5.12554e-07,1.41122e-07,0,1150,0.00280168,
+livermore,flat,Sn 0.25 + Cu 0.5 at tube,bare board,4.30551e-05,6.0498e-07,1.73378e-07,0,935,0.00254074,1.40144e-07
+livermore,flat,Sn 0.25 + Cu 0.5 at tube,solder ball,1.44538e-05,6.20094e-07,2.12548e-07,0,2257,0.00108969,2.38951e-06
+livermore,flat,Sn 0.25 + Cu 0.5 at tube,solder block,1.90538e-06,4.25131e-07,2.13994e-07,0,378,0.000217408,1.82647e-07
+livermore,flat,Sn 0.25 + Cu 0.5 at tube,copper block,1.14935e-05,2.69181e-07,2.31954e-07,0,917,0.000917036,3.77996e-07
+livermore,edge-on,Cu 0.5 at tube,open field,9.71108e-05,9.09523e-07,5.12155e-08,0,6519,0.00448624,
+livermore,edge-on,Cu 0.5 at tube,board core,1.65935e-05,7.63501e-07,6.20931e-08,0,1409,0.000923824,5.64778e-08
+livermore,edge-on,Cu 0.5 at tube,solder ball,4.11745e-08,8.21701e-07,3.13643e-08,0,233,3.7599e-05,2.40823e-09
+livermore,edge-on,Cu 0.5 at tube,solder block,1.98678e-07,7.28551e-07,6.64977e-08,0,157,5.50875e-05,1.31664e-08
+livermore,edge-on,Cu 0.5 at tube,copper block,2.18232e-06,5.74023e-07,7.66884e-08,0,360,0.000226946,5.12486e-08
+livermore,edge-on,Cu 0.5 at detector,open field,9.71108e-05,0,4.72055e-08,5.68114e-06,34999,0.00467678,
+livermore,edge-on,Cu 0.5 at detector,board core,1.65935e-05,0,5.70187e-08,4.75038e-06,7035,0.00108549,5.64778e-08
+livermore,edge-on,Cu 0.5 at detector,solder ball,4.11745e-08,0,4.37086e-08,4.99152e-06,1192,0.000215347,2.40823e-09
+livermore,edge-on,Cu 0.5 at detector,solder block,1.98678e-07,0,3.86468e-08,4.69166e-06,800,0.000216125,1.31664e-08
+livermore,edge-on,Cu 0.5 at detector,copper block,2.18232e-06,0,3.87822e-08,4.22227e-06,1960,0.000374796,5.12486e-08
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,open field,6.15059e-05,5.2005e-07,3.18385e-08,3.32223e-06,24080,0.00337642,
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,board core,1.1784e-05,4.43183e-07,5.03118e-08,2.88315e-06,5061,0.000855656,3.81015e-08
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,solder ball,3.80808e-08,4.83872e-07,1.63039e-08,3.04763e-06,860,0.000168062,2.2218e-09
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,solder block,1.82701e-07,4.09635e-07,4.398e-08,2.65778e-06,541,0.000156994,1.20498e-08
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,copper block,1.939e-06,3.04186e-07,6.29584e-08,2.54712e-06,1373,0.000314795,4.48121e-08
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 on detector,open field,6.15059e-05,4.97998e-07,3.2073e-08,4.57231e-06,28616,0.00343992,
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 on detector,board core,1.1784e-05,4.31866e-07,3.7329e-08,1.58862e-06,2680,0.000804056,3.81015e-08
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 on detector,solder ball,3.80808e-08,4.83379e-07,6.80434e-08,2.15053e-06,571,0.000138182,2.2218e-09
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 on detector,solder block,1.82701e-07,3.03362e-07,6.27268e-08,1.1272e-06,182,9.26902e-05,1.20498e-08
+livermore,edge-on,Cu 0.5 at tube + Cu 0.5 on detector,copper block,1.939e-06,3.353e-07,4.02621e-08,8.6569e-07,471,0.000247352,4.48121e-08
+livermore,edge-on,Cu 1 at tube,open field,6.15059e-05,1.02839e-06,3.22864e-08,0,7376,0.00324986,
+livermore,edge-on,Cu 1 at tube,board core,1.1784e-05,8.66365e-07,4.90513e-08,0,1595,0.000739776,3.81015e-08
+livermore,edge-on,Cu 1 at tube,solder ball,3.80808e-08,9.51293e-07,3.38023e-08,0,273,4.59983e-05,2.2218e-09
+livermore,edge-on,Cu 1 at tube,solder block,1.82701e-07,7.84071e-07,6.3557e-08,0,170,5.634e-05,1.20498e-08
+livermore,edge-on,Cu 1 at tube,copper block,1.939e-06,6.02608e-07,5.00636e-08,0,371,0.00020879,4.48121e-08
+livermore,edge-on,Cu 0.5 at tube + Sn 0.25 at detector,open field,4.95942e-05,3.83378e-07,2.7722e-08,5.28156e-06,29572,0.00297934,
+livermore,edge-on,Cu 0.5 at tube + Sn 0.25 at detector,board core,1.00471e-05,3.24844e-07,3.90777e-08,5.51222e-06,7250,0.000812508,3.15528e-08
+livermore,edge-on,Cu 0.5 at tube + Sn 0.25 at detector,solder ball,3.82706e-08,3.6349e-07,2.96395e-08,5.70166e-06,1209,0.000189743,2.22902e-09
+livermore,edge-on,Cu 0.5 at tube + Sn 0.25 at detector,solder block,1.82887e-07,2.59285e-07,3.71691e-08,5.65414e-06,852,0.000196745,1.20212e-08
+livermore,edge-on,Cu 0.5 at tube + Sn 0.25 at detector,copper block,1.89284e-06,2.04346e-07,4.5616e-08,4.9412e-06,2008,0.000327057,4.3221e-08
+livermore,edge-on,Sn 0.25 + Cu 0.5 at tube,open field,4.95942e-05,6.72215e-07,2.42368e-08,0,4961,0.00283206,
+livermore,edge-on,Sn 0.25 + Cu 0.5 at tube,board core,1.00471e-05,5.37449e-07,4.10424e-08,0,1040,0.000663576,3.15528e-08
+livermore,edge-on,Sn 0.25 + Cu 0.5 at tube,solder ball,3.82706e-08,6.0968e-07,4.12342e-08,0,184,3.519e-05,2.22902e-09
+livermore,edge-on,Sn 0.25 + Cu 0.5 at tube,solder block,1.82887e-07,6.09136e-07,4.85288e-08,0,134,5.13825e-05,1.20212e-08
+livermore,edge-on,Sn 0.25 + Cu 0.5 at tube,copper block,1.89284e-06,4.00146e-07,2.89409e-08,0,245,0.000196363,4.3221e-08
+livermore,"flat, near panel",Cu 0.5 at tube,open field,9.80817e-05,1.04618e-06,1.5379e-07,0,6551,0.00453682,
+livermore,"flat, near panel",Cu 0.5 at tube,bare board,8.04234e-05,8.77286e-07,2.586e-07,0,783,0.00389471,2.90913e-07
+livermore,"flat, near panel",Cu 0.5 at tube,solder ball,2.04511e-05,8.10532e-07,3.2646e-07,0,1058,0.00138569,3.87638e-06
+livermore,"flat, near panel",Cu 0.5 at tube,solder block,2.20901e-06,2.3751e-07,2.99375e-07,0,46,0.000231536,2.21918e-07
+livermore,"flat, near panel",Cu 0.5 at tube,copper block,1.49013e-05,1.15932e-07,3.03646e-07,0,155,0.00111387,5.4984e-07
+livermore,"flat, near panel",Cu 0.5 at detector,open field,9.80817e-05,0,1.62295e-07,6.14809e-06,30643,0.00474212,
+livermore,"flat, near panel",Cu 0.5 at detector,bare board,8.04234e-05,0,2.51479e-07,5.77454e-06,3611,0.00408798,2.90913e-07
+livermore,"flat, near panel",Cu 0.5 at detector,solder ball,2.04511e-05,0,2.9023e-07,5.61009e-06,4779,0.00158092,3.87638e-06
+livermore,"flat, near panel",Cu 0.5 at detector,solder block,2.20901e-06,0,3.61989e-07,5.50822e-06,418,0.000444571,2.21918e-07
+livermore,"flat, near panel",Cu 0.5 at detector,copper block,1.49013e-05,0,3.09036e-07,4.94625e-06,1579,0.00131389,5.4984e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,open field,6.2167e-05,6.18915e-07,9.7228e-08,3.70981e-06,21879,0.00343324,
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,bare board,5.30827e-05,5.20629e-07,1.58695e-07,3.53442e-06,2579,0.00305444,1.79102e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,solder ball,1.60745e-05,5.00419e-07,1.9413e-07,3.28397e-06,3300,0.00130309,2.80824e-06
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,solder block,1.96622e-06,1.00416e-07,2.02723e-07,3.3922e-06,268,0.00035926,1.92329e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,copper block,1.24123e-05,1.20745e-07,2.35088e-07,3.18713e-06,1077,0.00110861,4.27965e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 on detector,open field,6.2167e-05,5.73783e-07,9.85053e-08,4.58269e-06,23758,0.00347782,
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 on detector,bare board,5.30827e-05,5.41119e-07,1.73883e-07,3.94048e-06,2650,0.00308096,1.79102e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 on detector,solder ball,1.60745e-05,4.38217e-07,2.12613e-07,3.47593e-06,3178,0.00131709,2.80824e-06
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 on detector,solder block,1.96622e-06,1.27528e-07,2.36492e-07,2.24158e-06,157,0.000321744,1.92329e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Cu 0.5 on detector,copper block,1.24123e-05,8.74603e-08,2.28722e-07,1.95207e-06,572,0.00106853,4.27965e-07
+livermore,"flat, near panel",Cu 1 at tube,open field,6.2167e-05,1.19066e-06,9.62623e-08,0,7137,0.00329022,
+livermore,"flat, near panel",Cu 1 at tube,bare board,5.30827e-05,1.02201e-06,1.66452e-07,0,844,0.00291412,1.79102e-07
+livermore,"flat, near panel",Cu 1 at tube,solder ball,1.60745e-05,9.2376e-07,2.32892e-07,0,1094,0.00117183,2.80824e-06
+livermore,"flat, near panel",Cu 1 at tube,solder block,1.96622e-06,2.31242e-07,1.89629e-07,0,37,0.000208967,1.92329e-07
+livermore,"flat, near panel",Cu 1 at tube,copper block,1.24123e-05,1.82972e-07,1.96536e-07,0,148,0.000960394,4.27965e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Sn 0.25 at detector,open field,5.01372e-05,4.69043e-07,7.18524e-08,6.13404e-06,27413,0.00303567,
+livermore,"flat, near panel",Cu 0.5 at tube + Sn 0.25 at detector,bare board,4.35423e-05,4.00688e-07,1.52764e-07,5.92637e-06,3292,0.00273376,1.41807e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Sn 0.25 at detector,solder ball,1.44972e-05,4.08923e-07,1.51498e-07,6.07275e-06,4528,0.00125977,2.39734e-06
+livermore,"flat, near panel",Cu 0.5 at tube + Sn 0.25 at detector,solder block,1.92375e-06,9.44089e-08,1.11373e-07,5.65724e-06,353,0.000365222,1.84637e-07
+livermore,"flat, near panel",Cu 0.5 at tube + Sn 0.25 at detector,copper block,1.15833e-05,9.01e-08,1.72861e-07,5.9045e-06,1546,0.00108685,3.81385e-07
+livermore,"flat, near panel",Sn 0.25 + Cu 0.5 at tube,open field,5.01372e-05,7.73405e-07,7.71081e-08,0,4848,0.00286672,
+livermore,"flat, near panel",Sn 0.25 + Cu 0.5 at tube,bare board,4.35423e-05,6.7564e-07,1.5837e-07,0,601,0.00256947,1.41807e-07
+livermore,"flat, near panel",Sn 0.25 + Cu 0.5 at tube,solder ball,1.44972e-05,6.77939e-07,1.62189e-07,0,817,0.00109273,2.39734e-06
+livermore,"flat, near panel",Sn 0.25 + Cu 0.5 at tube,solder block,1.92375e-06,1.20067e-07,8.97745e-08,0,18,0.00019669,1.84637e-07
+livermore,"flat, near panel",Sn 0.25 + Cu 0.5 at tube,copper block,1.15833e-05,1.62516e-07,1.83524e-07,0,138,0.000916307,3.81385e-07
+penelope,flat,Cu 0.5 at tube,open field,9.61028e-05,6.14909e-07,3.09863e-07,0,1568,0.00444278,
+penelope,flat,Cu 0.5 at tube,bare board,7.95878e-05,7.39452e-07,4.0136e-07,0,1301,0.00385646,2.87735e-07
+penelope,flat,Cu 0.5 at tube,solder ball,2.03944e-05,7.02064e-07,4.3146e-07,0,2931,0.001382,3.86491e-06
+penelope,flat,Cu 0.5 at tube,solder block,2.18798e-06,5.68169e-07,3.94865e-07,0,537,0.000246203,2.19517e-07
+penelope,flat,Cu 0.5 at tube,copper block,1.47879e-05,3.12269e-07,4.80891e-07,0,1355,0.00112132,5.44955e-07
+penelope,flat,Cu 0.5 at tube + Cu 0.5 at detector,open field,6.08201e-05,3.59542e-07,1.5947e-07,2.18158e-06,4183,0.00329495,
+penelope,flat,Cu 0.5 at tube + Cu 0.5 at detector,bare board,5.24966e-05,4.40746e-07,2.06357e-07,2.91795e-06,3735,0.00299693,1.77031e-07
+penelope,flat,Cu 0.5 at tube + Cu 0.5 at detector,solder ball,1.60271e-05,4.33461e-07,2.38507e-07,3.03478e-06,8602,0.00129116,2.79927e-06
+penelope,flat,Cu 0.5 at tube + Cu 0.5 at detector,solder block,1.94732e-06,2.95229e-07,2.38362e-07,2.3141e-06,1405,0.000322526,1.90238e-07
+penelope,flat,Cu 0.5 at tube + Cu 0.5 at detector,copper block,1.23159e-05,1.7617e-07,3.0562e-07,2.10568e-06,3767,0.00106425,4.2413e-07
+penelope,edge-on,Cu 0.5 at tube,open field,9.71108e-05,8.89466e-07,4.96248e-08,0,6382,0.00448571,
+penelope,edge-on,Cu 0.5 at tube,board core,1.65935e-05,7.65876e-07,6.30555e-08,0,1422,0.000924854,5.64778e-08
+penelope,edge-on,Cu 0.5 at tube,solder ball,4.11745e-08,8.64929e-07,4.34281e-08,0,245,3.92371e-05,2.40823e-09
+penelope,edge-on,Cu 0.5 at tube,solder block,1.98678e-07,7.40414e-07,3.04379e-08,0,154,5.16192e-05,1.31664e-08
+penelope,edge-on,Cu 0.5 at tube,copper block,2.18232e-06,4.96318e-07,6.48212e-08,0,309,0.00022175,5.12486e-08
+penelope,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,open field,6.15059e-05,5.1187e-07,3.53789e-08,3.28299e-06,23888,0.00337634,
+penelope,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,board core,1.1784e-05,4.36468e-07,4.06665e-08,2.88566e-06,5029,0.000854247,3.81015e-08
+penelope,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,solder ball,3.80808e-08,4.69868e-07,4.32781e-08,3.00339e-06,839,0.00016302,2.2218e-09
+penelope,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,solder block,1.82701e-07,4.56485e-07,2.62849e-08,2.84305e-06,585,0.000174239,1.20498e-08
+penelope,edge-on,Cu 0.5 at tube + Cu 0.5 at detector,copper block,1.939e-06,3.2319e-07,3.17077e-08,2.5283e-06,1352,0.000310409,4.48121e-08
+penelope,"flat, near panel",Cu 0.5 at tube,open field,9.80817e-05,1.03747e-06,1.64143e-07,0,6545,0.00453705,
+penelope,"flat, near panel",Cu 0.5 at tube,bare board,8.04234e-05,8.47858e-07,2.82864e-07,0,777,0.00389369,2.90913e-07
+penelope,"flat, near panel",Cu 0.5 at tube,solder ball,2.04511e-05,7.89713e-07,3.25864e-07,0,1037,0.00138431,3.87638e-06
+penelope,"flat, near panel",Cu 0.5 at tube,solder block,2.20901e-06,1.56817e-07,2.9415e-07,0,38,0.000230274,2.21918e-07
+penelope,"flat, near panel",Cu 0.5 at tube,copper block,1.49013e-05,1.14909e-07,3.37347e-07,0,164,0.00111447,5.4984e-07
+penelope,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,open field,6.2167e-05,5.60421e-07,9.48225e-08,3.64419e-06,21335,0.00342983,
+penelope,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,bare board,5.30827e-05,4.70289e-07,1.81095e-07,3.48437e-06,2527,0.00305341,1.79102e-07
+penelope,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,solder ball,1.60745e-05,4.56981e-07,1.97706e-07,3.41113e-06,3360,0.00131003,2.80824e-06
+penelope,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,solder block,1.96622e-06,1.3887e-07,1.13243e-07,3.33377e-06,260,0.000360785,1.92329e-07
+penelope,"flat, near panel",Cu 0.5 at tube + Cu 0.5 at detector,copper block,1.24123e-05,7.6561e-08,1.63733e-07,2.95152e-06,965,0.0010894,4.27965e-07
+livermore,flat,Cu 0.5 closer to tube (10 mm),open field,9.61028e-05,7.27488e-07,2.70698e-07,0,1696,0.00444561,
+livermore,flat,Cu 0.5 closer to tube (10 mm),bare board,7.95878e-05,7.14322e-07,4.19773e-07,0,1295,0.00385702,2.87735e-07
+livermore,flat,Cu 0.5 closer to tube (10 mm),solder ball,2.03944e-05,7.12784e-07,4.30544e-07,0,2963,0.00138273,3.86491e-06
+livermore,flat,Cu 0.5 closer to tube (10 mm),solder block,2.18798e-06,2.94792e-08,4.4093e-07,0,275,0.000228852,2.19517e-07
+livermore,flat,Cu 0.5 closer to tube (10 mm),copper block,1.47879e-05,1.09639e-07,4.76689e-07,0,1048,0.00111508,5.44955e-07
+livermore,edge-on,Cu 0.5 closer to tube (10 mm),open field,9.71108e-05,8.48212e-07,5.0812e-08,0,6125,0.00448431,
+livermore,edge-on,Cu 0.5 closer to tube (10 mm),board core,1.65935e-05,2.42967e-07,6.10066e-08,0,543,0.000905364,5.64778e-08
+livermore,edge-on,Cu 0.5 closer to tube (10 mm),solder ball,4.11745e-08,5.10777e-07,5.08413e-08,0,152,2.71889e-05,2.40823e-09
+livermore,edge-on,Cu 0.5 closer to tube (10 mm),solder block,1.98678e-07,4.17742e-08,6.28967e-08,0,23,2.73479e-05,1.31664e-08
+livermore,edge-on,Cu 0.5 closer to tube (10 mm),copper block,2.18232e-06,1.75978e-08,7.44543e-08,0,60,0.00020534,5.12486e-08
+livermore,"flat, near panel",Cu 0.5 closer to tube (10 mm),open field,9.80817e-05,1.03051e-06,1.58618e-07,0,6437,0.00453551,
+livermore,"flat, near panel",Cu 0.5 closer to tube (10 mm),bare board,8.04234e-05,8.37337e-07,3.03891e-07,0,777,0.00389312,2.90913e-07
+livermore,"flat, near panel",Cu 0.5 closer to tube (10 mm),solder ball,2.04511e-05,7.46016e-07,3.43614e-07,0,1020,0.00138415,3.87638e-06
+livermore,"flat, near panel",Cu 0.5 closer to tube (10 mm),solder block,2.20901e-06,7.0689e-09,3.77353e-07,0,33,0.000226735,2.21918e-07
+livermore,"flat, near panel",Cu 0.5 closer to tube (10 mm),copper block,1.49013e-05,9.88078e-08,3.63245e-07,0,172,0.00111681,5.4984e-07

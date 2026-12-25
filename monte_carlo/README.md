@@ -12,6 +12,8 @@ spectrum, foil densities and atomic masses with the app.
 - `geant4_reference.csv`: results read by `test_monte_carlo_reference.py`.
 - `scatter_study.py`: where filter scatter lands on a flat panel, by filter,
   filter position and part size. Writes `scatter_study.csv`.
+- `part_mc.cc` and `part_study.py`: scatter from a scanned circuit board, with
+  filters at the tube or the detector. Writes `part_study.csv`.
 
 Rebuilding is only needed to add cases. The app and the tests do not need Geant4.
 
