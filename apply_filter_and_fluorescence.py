@@ -293,6 +293,26 @@ def acceptance_cone_from_geometry(filter_to_detector_mm, detector_diameter_mm):
     return math.degrees(2.0 * math.atan((0.5 * diameter) / distance))
 
 
+def stray_blocking_width_mm(source_to_filter_mm, source_to_part_mm, source_to_detector_mm, beam_width_mm):
+    """Width of the smallest opaque part that hides the lit filter from the detector.
+
+    Applies near the middle of the image, for a point source and a square beam
+    of ``beam_width_mm`` at the detector. Its diagonal sets the limit. Smaller
+    parts let some filter scatter and fluorescence reach their shadow.
+    """
+    filter_at, part_at, detector_at = (
+        float(v) for v in (source_to_filter_mm, source_to_part_mm, source_to_detector_mm))
+    if not (0 < filter_at < detector_at and 0 < part_at < detector_at and math.isfinite(detector_at)):
+        raise ValueError("The filter and part must be between the source and the detector.")
+    if not math.isfinite(beam_width_mm) or beam_width_mm < 0:
+        raise ValueError("Beam width must be finite and nonnegative.")
+    diagonal = math.sqrt(2.0) * float(beam_width_mm)
+    if filter_at < part_at:
+        return diagonal * filter_at * (detector_at - part_at) / (detector_at * (detector_at - filter_at))
+    # Behind the part, the filter is lit only outside the part's shadow.
+    return diagonal * part_at / detector_at
+
+
 def resolve_acceptance_angle_deg(geom_params, layer_spec=None):
     """Resolve full forward acceptance cone angle (deg) from geom_params or layer_spec."""
     geom = {} if geom_params is None else dict(geom_params)

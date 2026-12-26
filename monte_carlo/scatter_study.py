@@ -1,8 +1,9 @@
 """Simulate where filter scatter lands on a flat panel; writes scatter_study.csv.
 
-Point source, square panel, beam limited to the panel, 220 kVp W spectrum and
-a 0.14 mm Gadox screen. See PHYSICS_REVIEW.md, "Filter scatter at the detector".
-Stray signal is a percentage of the direct (filtered, unscattered) signal.
+Point source, square panel and beam, 220 kVp W spectrum and a 0.14 mm Gadox
+screen. See PHYSICS_REVIEW.md, "Filter scatter at the detector". Stray signal is
+a percentage of the direct (filtered, unscattered) signal, averaged over the part
+of the panel that the beam lights.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -28,7 +29,13 @@ STACKS = ['Al 3', 'Cu 0.5', 'Cu 1', 'Cu 2', 'Mo 0.3', 'Sn 0.25', 'Sn 0.5', 'W 0.
 CASES = ([(stack, AT_TUBE, PANEL) for stack in STACKS]
          + [('Cu 0.5', 200.0, PANEL), ('Cu 0.5', 500.0, PANEL)]
          + [(stack, AT_DETECTOR, PANEL) for stack in ('Cu 0.5', 'Cu 1', 'Sn 0.25', 'W 0.1')]
-         + [('Cu 0.5', AT_TUBE, 2 * PANEL)])  # beam twice as wide as the panel
+         + [('Cu 0.5', AT_TUBE, 2 * PANEL)]  # beam twice as wide as the panel
+         # Added later, to check the app's beam width and filter distance settings.
+         + [('Cu 0.5', AT_TUBE, width) for width in (150.0, 375.0, 1000.0)]
+         + [(stack, AT_TUBE, 2 * PANEL) for stack in ('Sn 0.5', 'W 0.1')]
+         + [('Cu 0.5', AT_DETECTOR, 2 * PANEL)]
+         + [('Cu 0.5', distance, PANEL) for distance in (3.0, 10.0, 20.0)]
+         + [('Sn 0.5', 3.0, PANEL), ('Cu 0.5', 3.0, 2 * PANEL)])
 
 
 class Beam:
@@ -80,7 +87,7 @@ def analyze(case, data, beam, attenuation):
     gap = SOURCE_TO_DETECTOR - distance - sum(layer['thickness'] for layer in layers)
     x, y = x0 + dx / dz * gap, y0 + dy / dz * gap
     signal = beam.response(energy, dz) / EVENTS
-    half = PANEL / 2
+    half = min(PANEL, beam_width) / 2
     on_panel = (np.abs(x) < half) & (np.abs(y) < half)
     grid = np.meshgrid(*[(np.arange(24) + 0.5) / 24] * 2)
 
@@ -114,7 +121,7 @@ def analyze(case, data, beam, attenuation):
     middle = (ax < 30) & (ay < 30)
     for diameter in PART_DIAMETERS_MM:
         row[f'behind_{diameter}mm_pct'] = percent(middle & (miss > diameter / 2), (0, 30), (0, 30), 4)
-    cone = acceptance_cone_from_geometry(SOURCE_TO_DETECTOR - distance, PANEL)
+    cone = acceptance_cone_from_geometry(SOURCE_TO_DETECTOR - distance, beam_width)
     total, fluorescence, scatter = propagate_stack(
         beam.energies, beam.density, layers, attenuation, HERE.parent / 'pyne_edpl', {'beam_angle_deg': cone})
     kernel = detector_response(beam.energies, SCREEN, SCREEN_MM)[1] * energy_bin_widths(beam.energies)
