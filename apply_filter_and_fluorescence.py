@@ -10,7 +10,7 @@ Spectra use energy-bin centres and fluence density per keV. Cross sections
 are cm^2/g and thicknesses mm. The secondary model uses normally incident
 plane slabs and a full forward acceptance cone; this is not pixel geometry.
 Isotropic K fluorescence and normalized Klein–Nishina scatter include depth-
-dependent oblique escape. See PHYSICS_REVIEW.md for remaining approximations.
+dependent oblique escape. Scatter within a foil does not remove fluorescence. See PHYSICS_REVIEW.md for remaining approximations.
 """
 
 import argparse
@@ -359,8 +359,6 @@ def process_single_layer(E_in, phi_in, material, thickness_mm, att_df, edpl_fold
         tauK_eff = np.zeros_like(E_in)
         fluorescence_yield = 0.0
         elem_att = None
-        mu_incoh = np.zeros_like(E_in)
-        mu_coh = np.zeros_like(E_in)
         calc_fluorescence = False
         calc_scatter = False
     else:
@@ -378,8 +376,7 @@ def process_single_layer(E_in, phi_in, material, thickness_mm, att_df, edpl_fold
         
         # Get Fluorescence & Scatter Data (EPDL) if needed
         tauK_eff = np.zeros_like(E_in)
-        mu_incoh = None
-        mu_coh = np.zeros_like(E_in)
+        incoh_table = coh_table = None
         needs_k_data = (calc_fluorescence and z in FLUOR_K and beam_angle > 0
                         and np.any((phi_in > 0) & (E_in >= FLUOR_K[z]['K_edge'])))
         have_k_data = False
@@ -412,9 +409,9 @@ def process_single_layer(E_in, phi_in, material, thickness_mm, att_df, edpl_fold
                         print(f"Warning: EPDL file for Z={z} ({edpl_file}) missing required columns.")
 
                     if 'E_keV' in df_edpl.columns and 'MT504' in df_edpl.columns:
-                        mu_incoh = interpolate_attenuation(E_in, df_edpl['E_keV'], df_edpl['MT504'])
-                    if calc_rayleigh and 'E_keV' in df_edpl.columns and 'MT502' in df_edpl.columns:
-                        mu_coh = interpolate_attenuation(E_in, df_edpl['E_keV'], df_edpl['MT502'])
+                        incoh_table = make_attenuation_interpolator(df_edpl['E_keV'], df_edpl['MT504'])
+                    if 'E_keV' in df_edpl.columns and 'MT502' in df_edpl.columns:
+                        coh_table = make_attenuation_interpolator(df_edpl['E_keV'], df_edpl['MT502'])
                 except (ValueError, KeyError) as e:
                     raise ValueError(f"Invalid cross-section data for Z={z}: {e}") from e
             else:
@@ -424,12 +421,19 @@ def process_single_layer(E_in, phi_in, material, thickness_mm, att_df, edpl_fold
         if needs_k_data and not have_k_data:
             raise ValueError(f"K-shell cross-section data are required for {sym} fluorescence.")
 
-        if mu_incoh is None:
-            mu_incoh = klein_nishina_incoherent_mu(E_in, z)
-        # Mixed cross-section sources can disagree near an absorption edge.
-        # Partial interaction rates must never exceed the NIST total rate.
-        mu_incoh = np.clip(mu_incoh, 0.0, mu_tot)
-        mu_coh = np.clip(mu_coh, 0.0, np.maximum(mu_tot - mu_incoh, 0.0))
+        def scatter_coefficients(energies, total):
+            # Mixed cross-section sources can disagree near an absorption edge.
+            # Partial interaction rates must never exceed the NIST total rate.
+            incoherent = (incoh_table(energies) if incoh_table is not None
+                          else klein_nishina_incoherent_mu(energies, z))
+            incoherent = np.clip(incoherent, 0.0, total)
+            coherent = coh_table(energies) if coh_table is not None else np.zeros_like(total)
+            return incoherent, np.clip(coherent, 0.0, np.maximum(total - incoherent, 0.0))
+
+        try:
+            mu_incoh, mu_coh = scatter_coefficients(E_in, mu_tot)
+        except ValueError as e:
+            raise ValueError(f"Invalid cross-section data for Z={z}: {e}") from e
         tauK_eff = np.clip(tauK_eff, 0.0, np.maximum(mu_tot - mu_incoh - mu_coh, 0.0))
 
         # Fluorescence Parameters (Krause yields, rad-rate-weighted line
@@ -461,12 +465,18 @@ def process_single_layer(E_in, phi_in, material, thickness_mm, att_df, edpl_fold
         br_ka = 1.0 / (1.0 + kb_ratio)
         br_kb = 1.0 - br_ka
         
-        # Attenuation at fluorescence energies
+        # Only absorption removes photons here. A scattered photon stays in the
+        # foil at nearly the same energy, so it can still excite the K shell,
+        # and scattered line photons still escape. Counting scatter as loss
+        # underpredicts thick foils by up to 25% against Geant4; see
+        # PHYSICS_REVIEW.md, "Comparison with Geant4".
+        mu_absorb = mu_tot - mu_incoh - mu_coh
         for line_energy, branching in ((E_Ka, br_ka), (E_Kb, br_kb)):
             if branching <= 0 or not E_in[0] <= line_energy <= E_in[-1]:
                 continue
-            mu_line = elem_mu_interp(line_energy)
-            transfer = fluorescence_cone_escape(mu_tot, mu_line, rho_t, beam_angle)
+            line_total = np.asarray(elem_mu_interp(line_energy))
+            mu_line = line_total - sum(scatter_coefficients(line_energy, line_total))
+            transfer = fluorescence_cone_escape(mu_absorb, mu_line, rho_t, beam_angle)
             photons = np.sum(phi_in * tauK_eff * transfer * dE) * fluorescence_yield * branching
             add_line_density(phi_fluorescence, E_in, line_energy, photons, dE)
 

@@ -123,6 +123,7 @@ python generate_fluorescence_xs.py
 python test_fluorescence_physics.py
 python test_fluorescence_validation.py
 python -m unittest discover -v
+python test_monte_carlo_reference.py  # against stored Geant4 results
 python physics_benchmark.py
 ```
 
